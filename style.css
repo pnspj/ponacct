@@ -29,7 +29,7 @@ body {
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
-.app-header h1 { font-size: 18px; margin: 0; }
+.logo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: .02em; }
 
 .tabs { display: flex; gap: 4px; }
 .header-reset { margin-left: auto; }

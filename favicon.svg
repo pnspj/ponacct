@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Debit column: asset (B/S, square) over expense (P/L, pill) -->
+  <rect x="1" y="1" width="14" height="20" rx="1.5" fill="#2563EB"/>
+  <rect x="1" y="23" width="14" height="8" rx="4" fill="#D97706"/>
+  <!-- Credit column: liability and equity (B/S, square) over revenue (P/L, pill) -->
+  <rect x="17" y="1" width="14" height="8" rx="1.5" fill="#DC2626"/>
+  <rect x="17" y="11" width="14" height="10" rx="1.5" fill="#7C3AED"/>
+  <rect x="17" y="23" width="14" height="8" rx="4" fill="#16A34A"/>
+</svg>
