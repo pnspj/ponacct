@@ -39,10 +39,13 @@ const PRESET = {
 
 // ---------- State ----------
 
+const STORAGE_KEY = 'ponacct:v1';
+
 let seq = 0;
 const nextId = (prefix) => `${prefix}_${++seq}`;
 
-const state = {
+/** Persisted part of the state: everything the user entered or configured. */
+const freshData = () => ({
   /** @type {Account[]} */
   accounts: CATEGORIES.flatMap(({ key }) =>
     PRESET[key].map((name, i) => ({ id: nextId('acc'), name, category: key, order: i + 1 })),
@@ -50,10 +53,39 @@ const state = {
   /** @type {JournalEntry[]} */
   journals: [],
   tab: 'journal',
+});
+
+/** Parse saved data at the boundary; anything malformed is dropped so the rest of the app can trust it. */
+function loadData() {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+  if (!raw || !Array.isArray(raw.accounts) || !Array.isArray(raw.journals)) return null;
+  const accounts = raw.accounts
+    .filter((a) => a && typeof a.id === 'string' && typeof a.name === 'string' && a.name.trim()
+      && CATEGORY[a.category] && Number.isFinite(a.order))
+    .map(({ id, name, category, order }) => ({ id, name, category, order }));
+  const ids = new Set(accounts.map((a) => a.id));
+  const journals = raw.journals
+    .filter((j) => j && typeof j.id === 'string' && ids.has(j.debitAccountId) && ids.has(j.creditAccountId)
+      && j.debitAccountId !== j.creditAccountId && Number.isInteger(j.amount) && j.amount > 0)
+    .map(({ id, debitAccountId, creditAccountId, amount, description }) =>
+      ({ id, debitAccountId, creditAccountId, amount, description: typeof description === 'string' ? description : '' }));
+  return { accounts, journals, tab: raw.tab === 'accounts' ? 'accounts' : 'journal' };
+}
+
+function saveData() {
+  const { accounts, journals, tab } = state;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ accounts, journals, tab })); } catch { /* storage unavailable: stay in-memory */ }
+}
+
+const state = {
+  ...(loadData() ?? freshData()),
   /** Journal being edited in the input form; null means the form adds a new entry. */
   /** @type {string | null} */
   editingId: null,
 };
+// Continue ids after the largest saved one so new ids never collide.
+seq = Math.max(seq, ...[...state.accounts, ...state.journals].map((x) => Number(x.id.split('_').pop()) || 0));
 
 // ---------- Pure domain logic ----------
 
@@ -292,7 +324,9 @@ function renderAccountMaster() {
   }));
 }
 
+// Every state change ends in render(), so persisting here covers all of them.
 function render() {
+  saveData();
   renderTabs();
   renderJournalForm();
   renderPreview();
@@ -314,6 +348,11 @@ const actions = {
     journalForm.amount.focus();
   },
   'cancel-edit': () => resetJournalForm(),
+  'reset-all': () => {
+    if (!window.confirm('仕訳と勘定科目をすべて初期状態に戻します。よろしいですか？')) return;
+    resetJournalForm();
+    Object.assign(state, freshData());
+  },
   'delete-journal': (id) => {
     if (id === state.editingId) resetJournalForm();
     state.journals = state.journals.filter((j) => j.id !== id);
