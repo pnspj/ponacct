@@ -17,17 +17,48 @@
   - 入力データと設定のブラウザ内保存（localStorage）
 - やらないこと
   - 複合仕訳（1対多・多対多）
-  - サーバーへの保存、端末間の同期、エクスポート／インポート
+  - バックエンドの構築（サーバー保存、端末間の同期）
+  - 仕訳の詳細登録（日付・補助科目など）
   - 勘定科目コードの管理
   - 決算整理仕訳・税区分などの実務機能
 
+学習目的の簡易ツールであり、ブラウザで完結させ、実用性は求めない。
+
 ## 2. 技術スタック・構成
 
-- 言語・実行環境：HTML5 / CSS3 / Vanilla JavaScript（ES6+）
-- ビルド：不要。`index.html` をブラウザで直接開くだけで動作する
-- ファイル構成：`index.html` / `style.css` / `app.js` / `favicon.svg`
-- 状態管理：メモリ上の JavaScript オブジェクトを単一ソースとし、変更のたびに全体を再描画する
-- 永続化：再描画のたびに localStorage へ保存する（7章）
+| 用途 | 採用 |
+|---|---|
+| 言語 | TypeScript（strict） |
+| UI | React 19 |
+| ビルド・開発サーバー | Vite |
+| 外部データの検証 | Zod（localStorage、将来のインポート） |
+| テスト | Vitest（ドメイン層） |
+| 公開 | GitHub Actions でビルドし、GitHub Pages へデプロイ |
+
+```text
+src/
+  domain/          React に依存しない純粋な TypeScript
+    categories.ts  5要素の定義表（色以外の規則はすべてここから導く）
+    types.ts       Account / JournalEntry / Book と ID のブランド型
+    ledger.ts      posting 展開と、残高・区分集計などの派生ビュー
+    book.ts        プリセット、Book の reducer、仕訳入力の検証
+    storage.ts     保存データの検証（Zod）と読み書き
+    domain.test.ts
+  ui/              React コンポーネント（Badge / JournalPanel / BalancePanel / AccountsPanel）
+  App.tsx          アプリ状態（Book・タブ）と保存
+  styles.css
+public/favicon.svg
+```
+
+- 開発：`npm run dev`、テスト：`npm test`、型チェック：`npm run typecheck`、ビルド：`npm run build`
+- 状態管理：`Book`（科目と仕訳）を単一ソースとし、変更はすべて `bookReducer` を通す。画面はそこから派生させて描画する
+- 永続化：状態が変わるたびに localStorage へ保存する（7章）
+
+### 拡張の考え方
+
+- すべての帳票は `Book` から導く派生ビューとし、保存しない
+- 仕訳は `postings`（借方1行・貸方1行の明細）に展開してから集計する。総勘定元帳は科目ごとの明細、合計残高試算表は科目ごとの借方合計・貸方合計、損益計算書と貸借対照表は区分ごとの集計で、どれもこの明細を畳み込むだけで作れる
+- 新しい帳票は `domain/` に純粋関数とテストを足し、`ui/` に画面を足す。`Book` の形は変えない
 
 ## 3. 視覚デザイン仕様（バッジルール）
 
@@ -45,7 +76,7 @@
 
 ※1 白抜き文字のコントラストを確保するため、濃いアンバー系を採用する。
 
-この表は `app.js` の `CATEGORIES` に1か所だけ定義する。増減の符号とバッジの反転は、どちらも `home` から導く。
+この表は `src/domain/categories.ts` の `CATEGORY` に1か所だけ定義する（色は CSS）。増減の符号とバッジの反転は、どちらも `home` から導く。
 
 ### 3.2 増減の表現（通常 vs 反転）
 
@@ -68,16 +99,16 @@
 
 科目コードは持たず、表示順を決める `order` だけを持つ。初期データとして簿記3級レベルの25科目をプリセットする。
 
-```javascript
-/**
- * @typedef {'asset' | 'liability' | 'equity' | 'revenue' | 'expense'} CategoryType
- *
- * @typedef {Object} Account
- * @property {string} id - 一意のID（例: 'acc_1'）
- * @property {string} name - 勘定科目名（例: '現金', '旅費交通費'）
- * @property {CategoryType} category - 5要素区分
- * @property {number} order - 同一区分内での表示順序番号（1始まり連番）
- */
+```typescript
+type CategoryKey = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+type AccountId = Brand<string, 'AccountId'>; // プリセットは 'acc_1'〜'acc_25'、追加分は 'acc_<uuid>'
+
+interface Account {
+  readonly id: AccountId;
+  readonly name: string;          // 例: '現金', '旅費交通費'
+  readonly category: CategoryKey;
+  readonly order: number;         // 同一区分内の表示順（1始まり連番）
+}
 ```
 
 初期プリセット科目（計25科目）
@@ -92,27 +123,46 @@
 
 単一仕訳のみを扱うため、借方1科目・貸方1科目のフラットな構造とする。
 
-```javascript
-/**
- * @typedef {Object} JournalEntry
- * @property {string} id - 一意のID（例: 'jrn_1'）
- * @property {string} debitAccountId - 借方勘定科目ID
- * @property {string} creditAccountId - 貸方勘定科目ID
- * @property {number} amount - 金額（正の整数）
- * @property {string} description - 摘要（任意テキスト）
- */
+```typescript
+type JournalId = Brand<string, 'JournalId'>; // 'jrn_<uuid>'
+
+interface JournalEntry {
+  readonly id: JournalId;
+  readonly debitAccountId: AccountId;
+  readonly creditAccountId: AccountId;
+  readonly amount: number;        // 正の整数
+  readonly description: string;   // 摘要（任意）
+}
 ```
 
-### 4.3 アプリ状態
+### 4.3 Book と派生データ
 
-```javascript
-const state = {
-  accounts,        // Account[]       保存する
-  journals,        // JournalEntry[]  保存する
-  tab,             // 'journal' | 'accounts'  保存する
-  editingId,       // string | null   編集中の仕訳ID。保存しない
-};
+```typescript
+// ユーザーが入力したものすべて。あらゆる帳票の唯一の源泉
+interface Book {
+  readonly accounts: readonly Account[];
+  readonly journals: readonly JournalEntry[];
+}
+
+// 仕訳の片側が科目に記入されたもの。帳票はすべてこれを畳み込んで作る
+interface Posting {
+  readonly journalId: JournalId;
+  readonly accountId: AccountId;
+  readonly side: 'debit' | 'credit';
+  readonly amount: number;
+}
 ```
+
+### 4.4 アプリ状態
+
+| 状態 | 持ち場所 | 保存 |
+|---|---|---|
+| `book` | `App`（`useReducer`） | する |
+| `tab`（'journal' \| 'accounts'） | `App` | する |
+| 仕訳フォームの入力値・編集中の仕訳 ID・エラー | `JournalPanel` のローカル状態 | しない |
+| 拡大表示中のブロック | `BalancePanel` のローカル状態 | しない |
+
+「初期状態に戻す」ではパネルを作り直し、フォームのローカル状態も消す。
 
 ## 5. 画面構成と UI 仕様
 
@@ -184,41 +234,64 @@ const state = {
 
 ## 6. 集計ロジック
 
-全仕訳を走査し、各科目の残高を求める。符号は `CATEGORIES` の `home` から導くため、区分名による分岐は書かない。
+仕訳を posting に展開し、各科目の残高を求める（`src/domain/ledger.ts`）。符号は `CATEGORY` の `home` から導くため、区分名による分岐は書かない。
 
-```javascript
-// +1 if the account sits on its home side (increase), -1 otherwise (decrease)
-const effect = (account, side) => (CATEGORY[account.category].home === side ? 1 : -1);
+```typescript
+// +1 when posting on the category's home side (increase), -1 otherwise (decrease)
+const effect = (category: CategoryKey, side: Side) => (CATEGORY[category].home === side ? 1 : -1);
 
-const balances = new Map(accounts.map((a) => [a.id, 0]));
-for (const j of journals) {
-  for (const [side, id] of [['debit', j.debitAccountId], ['credit', j.creditAccountId]]) {
-    balances.set(id, balances.get(id) + j.amount * effect(accountById(id), side));
-  }
+const postings = (book: Book) => book.journals.flatMap(postingsOf); // 仕訳1件 → 借方・貸方の2行
+
+for (const p of postings(book)) {
+  balance[p.accountId] += p.amount * effect(accountOf(p).category, p.side);
 }
 // 左辺合計 = 資産合計 + 費用合計
 // 右辺合計 = 負債合計 + 純資産合計 + 収益合計（常に左辺と一致する）
 ```
 
+ドメイン層の振る舞い（貸借一致、reducer の各操作、入力検証、保存データの読み込み）は `src/domain/domain.test.ts` で検証する。
+
 ## 7. 永続化
 
 - 保存先：localStorage。キーは `ponacct:v1`
 - 保存する内容：`{ accounts, journals, tab }`。編集中の状態（`editingId`）は保存しない
-- 保存のタイミング：`render()` の先頭で毎回保存する。状態を変える操作は必ず最後に `render()` を呼ぶので、保存漏れが起きない
-- 読み込み：起動時に一度だけ読み込み、境界で検証する
-  - 区分・名前・order が不正な科目は捨てる
-  - 存在しない科目を参照する仕訳、借方と貸方が同じ仕訳、金額が正の整数でない仕訳は捨てる
+- 保存のタイミング：`book` か `tab` が変わるたびに `App` の effect で保存する。変更はすべて reducer を通るので、保存漏れが起きない
+- 読み込み：起動時に一度だけ読み込み、境界で Zod により検証する（`src/domain/storage.ts`）
+  - 区分・名前・order が不正な科目は、その1件だけ捨てる
+  - 存在しない科目を参照する仕訳、借方と貸方が同じ仕訳、金額が正の整数でない仕訳は、その1件だけ捨てる
   - JSON として読めない場合や、保存データがない場合は初期プリセットで起動する
-- ID の採番：保存済み ID の最大の連番から続ける
+- 互換性：v0.1（Vanilla JS 版）と同じキー・同じ形式で読み書きする。v0.1 で保存したデータはそのまま引き継がれる
+- ID の採番：新しい ID は `crypto.randomUUID()` で作るので、保存済み ID と衝突しない
+- インポート・エクスポートは、同じ検証（`parseSaved`）と同じ形式（`serialize`）を使う予定
 - localStorage が使えない環境では、保存に失敗してもメモリ上で動作を続ける
 - 初期化：ヘッダーの「初期状態に戻す」ボタンから、確認のうえ初期プリセット・仕訳0件に戻す
-- 保存はブラウザとオリジンごとに独立する。file:// で開いた場合と http://localhost で開いた場合は別データになる
+- 保存はブラウザとオリジンごとに独立する。開発サーバー（http://localhost:5173）と GitHub Pages（https://pnspj.github.io）は別データになる
 
-## 8. 実装ステップ（完了）
+## 8. 実装の経緯と今後
 
-1. 画面レイアウトと、5色×2形状×2状態のバッジ CSS を定義する
-2. 初期データ（25科目）、集計ロジック、描画関数を実装する
-3. 勘定科目一覧の追加・名称変更・↑↓並び替え・削除を実装する
-4. 仕訳の編集、バランス図の非表示ルールと拡大表示、列そろえを実装する
-5. localStorage による永続化と「初期状態に戻す」を実装する
-6. favicon とヘッダーロゴを追加する
+### 完了（v0.1：Vanilla JS）
+
+1. 画面レイアウトと、5色×2形状×2状態のバッジ CSS
+2. 初期データ（25科目）、集計ロジック、描画
+3. 勘定科目一覧の追加・名称変更・↑↓並び替え・削除
+4. 仕訳の編集、バランス図の非表示ルールと拡大表示、列そろえ
+5. localStorage による永続化と「初期状態に戻す」
+6. favicon とヘッダーロゴ
+
+### 完了（v0.2：リファクタリング）
+
+7. TypeScript・React・Vite・Zod・Vitest へ移行（画面の動作と保存データは v0.1 と同じ）
+
+### 今後
+
+すべての勘定科目は、5色・丸／四角・反転ありのバッジで表示する。
+
+| 項目 | ドメイン層で足すもの | 画面 |
+|---|---|---|
+| 総勘定元帳 | 科目ごとの posting 一覧と残高推移 | 新しいタブ |
+| 合計残高試算表 | 科目ごとの借方合計・貸方合計・残高 | 新しいタブ |
+| 損益計算書 | 収益・費用の区分集計と当期純利益 | 新しいタブ |
+| 貸借対照表 | 資産・負債・純資産の区分集計（当期純利益を純資産に含める） | 新しいタブ |
+| 勘定科目セレクトの改善 | — | バッジで選べるコンボボックス（ライブラリは導入時に選定） |
+| バランス変化のアニメーション | — | ブロックの伸縮と数値の変化（ライブラリは導入時に選定） |
+| インポート・エクスポート | `parseSaved` / `serialize` を流用 | JSON ファイルの読み書き |
