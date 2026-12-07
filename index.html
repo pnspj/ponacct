@@ -4,72 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ponacct｜複式簿記ビジュアル学習</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <header class="app-header">
-    <h1 class="logo"><img src="favicon.svg" alt="" width="24" height="24">ponacct</h1>
-    <nav class="tabs" role="tablist">
-      <button class="tab is-active" data-tab="journal" role="tab">仕訳入力・バランス</button>
-      <button class="tab" data-tab="accounts" role="tab">勘定科目一覧</button>
-    </nav>
-    <button type="button" class="icon-btn danger header-reset" data-action="reset-all">初期状態に戻す</button>
-  </header>
-
-  <main>
-    <section id="tab-journal" class="tab-panel">
-      <div class="pane-grid">
-        <div class="pane">
-          <h2>仕訳入力</h2>
-          <form id="journal-form" class="journal-form jgrid" autocomplete="off">
-            <label>借方科目
-              <select name="debit" required></select>
-            </label>
-            <label>貸方科目
-              <select name="credit" required></select>
-            </label>
-            <label>金額
-              <input name="amount" type="number" min="1" step="1" required inputmode="numeric">
-            </label>
-            <label>摘要
-              <input name="description" type="text" placeholder="例：出張交通費">
-            </label>
-            <div class="form-actions">
-              <button type="submit" class="primary">追加</button>
-              <button type="button" class="icon-btn" data-action="cancel-edit" hidden>取消</button>
-            </div>
-          </form>
-          <div id="preview" class="preview jgrid" aria-live="polite"></div>
-          <p id="form-error" class="form-error" hidden></p>
-
-          <h2>仕訳履歴</h2>
-          <ol id="journal-list" class="journal-list"></ol>
-        </div>
-
-        <div class="pane">
-          <h2>5要素バランス</h2>
-          <div id="balance" class="balance"></div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-accounts" class="tab-panel" hidden>
-      <h2>勘定科目一覧</h2>
-      <form id="account-form" class="account-form" autocomplete="off">
-        <select name="category"></select>
-        <input name="name" type="text" placeholder="科目名" required>
-        <button type="submit" class="primary">追加</button>
-      </form>
-      <div id="account-list"></div>
-    </section>
-  </main>
-
-  <dialog id="block-dialog" class="block-dialog">
-    <button type="button" class="icon-btn dialog-close" data-action="close-dialog" aria-label="閉じる">×</button>
-    <div id="block-dialog-body"></div>
-  </dialog>
-
-  <script src="app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
