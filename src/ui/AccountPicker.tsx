@@ -21,28 +21,39 @@ interface Props {
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 
+/** Keyboard-reachable items: accounts, plus each category's ＋. */
+type ItemKey = AccountId | `add:${CategoryKey}`;
+const addKey = (c: CategoryKey): ItemKey => `add:${c}`;
+const addCategory = (k: ItemKey): CategoryKey | null => (k.startsWith('add:') ? (k.slice(4) as CategoryKey) : null);
+
 /**
  * A select replacement whose trigger and options are badges. Options flow in rows per category
  * (collapsible), arrow keys move in two dimensions, and the popup spans the nearest `.picker-host`.
  */
 export function AccountPicker({ accounts, value, onChange, label, side, onAdd, dimmed }: Props) {
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<AccountId | null>(null);
+  const [active, setActive] = useState<ItemKey | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<CategoryKey>>(new Set());
   const [adding, setAdding] = useState<CategoryKey | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const optionRefs = useRef(new Map<AccountId, HTMLElement>());
+  const optionRefs = useRef(new Map<ItemKey, HTMLElement>());
   const baseId = useId();
-  const optionId = (id: AccountId) => `${baseId}-${id}`;
+  const optionId = (key: ItemKey) => `${baseId}-${key}`;
+  const itemRef = (key: ItemKey) => (el: HTMLElement | null) => {
+    if (el) optionRefs.current.set(key, el);
+    else optionRefs.current.delete(key);
+  };
 
   const selected = accounts.find((a) => a.id === value) ?? null;
   const groups = CATEGORIES.map((c) => ({ category: c, rows: accountsIn(accounts, c.key) }));
-  const visible = groups.flatMap((g) => (collapsed.has(g.category.key) ? [] : g.rows));
+  const visible: ItemKey[] = groups.flatMap((g) =>
+    collapsed.has(g.category.key) ? [] : [...g.rows.map((a) => a.id), ...(onAdd ? [addKey(g.category.key)] : [])],
+  );
 
   const show = () => {
-    setActive(selected && !collapsed.has(selected.category) ? selected.id : (visible[0]?.id ?? null));
+    setActive(selected && !collapsed.has(selected.category) ? selected.id : (visible[0] ?? null));
     setOpen(true);
   };
   const close = (refocus: boolean) => {
@@ -53,6 +64,11 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
   const choose = (id: AccountId) => {
     onChange(id);
     close(true);
+  };
+  const activate = (key: ItemKey) => {
+    const category = addCategory(key);
+    if (category) setAdding(category);
+    else choose(key as AccountId);
   };
 
   useEffect(() => {
@@ -73,19 +89,19 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
   }, [open]);
 
   /** Left/right walk the flat order; up/down jump to the nearest option on the previous/next visual row. */
-  const neighbor = (dir: Direction): AccountId | null => {
-    const i = visible.findIndex((a) => a.id === active);
-    if (i < 0) return visible[0]?.id ?? null;
-    if (dir === 'left') return visible[i - 1]?.id ?? null;
-    if (dir === 'right') return visible[i + 1]?.id ?? null;
-    const rectOf = (id: AccountId) => optionRefs.current.get(id)?.getBoundingClientRect();
-    const cur = rectOf(visible[i]!.id);
+  const neighbor = (dir: Direction): ItemKey | null => {
+    const i = active ? visible.indexOf(active) : -1;
+    if (i < 0) return visible[0] ?? null;
+    if (dir === 'left') return visible[i - 1] ?? null;
+    if (dir === 'right') return visible[i + 1] ?? null;
+    const rectOf = (key: ItemKey) => optionRefs.current.get(key)?.getBoundingClientRect();
+    const cur = rectOf(visible[i]!);
     if (!cur) return null;
     const cx = cur.left + cur.width / 2;
-    const rows = visible.flatMap((a) => {
-      const r = rectOf(a.id);
+    const rows = visible.flatMap((key) => {
+      const r = rectOf(key);
       const ahead = r && (dir === 'up' ? r.bottom <= cur.top + 1 : r.top >= cur.bottom - 1);
-      return r && ahead ? [{ id: a.id, top: r.top, dx: Math.abs(r.left + r.width / 2 - cx) }] : [];
+      return r && ahead ? [{ id: key, top: r.top, dx: Math.abs(r.left + r.width / 2 - cx) }] : [];
     });
     if (rows.length === 0) return null;
     const rowTop = dir === 'up' ? Math.max(...rows.map((r) => r.top)) : Math.min(...rows.map((r) => r.top));
@@ -111,10 +127,10 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
       if (!fromList) listRef.current?.focus();
     } else if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
-      setActive((e.key === 'Home' ? visible[0] : visible.at(-1))?.id ?? null);
+      setActive((e.key === 'Home' ? visible[0] : visible.at(-1)) ?? null);
     } else if ((e.key === 'Enter' || e.key === ' ') && fromList) {
       e.preventDefault();
-      if (active) choose(active);
+      if (active) activate(active);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       close(true);
@@ -181,10 +197,7 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
                         <div
                           key={a.id}
                           id={optionId(a.id)}
-                          ref={(el) => {
-                            if (el) optionRefs.current.set(a.id, el);
-                            else optionRefs.current.delete(a.id);
-                          }}
+                          ref={itemRef(a.id)}
                           role="option"
                           aria-selected={a.id === value}
                           className={`picker-option is-${c.statement.toLowerCase()}${a.id === active ? ' is-active' : ''}${a.id === value ? ' is-selected' : ''}${dim ? ' is-dim' : ''}`}
@@ -207,15 +220,22 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
                           }}
                         />
                       ) : (
-                        <button
-                          type="button"
-                          className={`picker-add is-${c.statement.toLowerCase()}`}
-                          title={`${c.label}の科目を追加`}
+                        <div
+                          id={optionId(addKey(c.key))}
+                          ref={itemRef(addKey(c.key))}
+                          role="option"
+                          aria-selected={false}
                           aria-label={`${c.label}の科目を追加`}
-                          onClick={() => setAdding(c.key)}
+                          title={`${c.label}の科目を追加`}
+                          className={`picker-add is-${c.statement.toLowerCase()}${active === addKey(c.key) ? ' is-active' : ''}`}
+                          onPointerDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setActive(addKey(c.key));
+                            setAdding(c.key);
+                          }}
                         >
                           ＋
-                        </button>
+                        </div>
                       ))}
                   </div>
                 )}
