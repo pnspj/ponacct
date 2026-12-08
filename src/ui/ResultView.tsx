@@ -53,11 +53,7 @@ export function ResultView({ book, view, onView }: Props) {
   return (
     <div className="result-view">
       <Pager label="帳票" className="pager--main" onPrev={step(-1)} onNext={step(1)}>
-        <select aria-label="帳票" value={view.page} onChange={(e) => go(e.target.value as PageKey)}>
-          {PAGE_KEYS.map((k) => (
-            <option key={k} value={k}>{PAGES[k].label}</option>
-          ))}
-        </select>
+        <h2 className="pager-title">{PAGES[view.page].label}</h2>
       </Pager>
 
       <ol className="flow" aria-label="帳票の流れ">

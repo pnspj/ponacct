@@ -194,7 +194,7 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .cat-section { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
 .cat-section summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; list-style: none; }
 .cat-section summary::-webkit-details-marker { display: none; }
-.cat-section summary::before { content: '▸'; color: var(--muted); width: 1em; }
+.cat-section summary::before { content: '▸'; color: var(--muted); width: 1em; font-size: 18px; line-height: 1; }
 .cat-section[open] summary::before { content: '▾'; }
 .cat-section[open] summary { margin-bottom: 8px; }
 .cat-section summary small { color: var(--muted); font-weight: 400; }
@@ -214,9 +214,9 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 /* ---------- Result pane ---------- */
 .pager { display: flex; gap: 6px; align-items: center; }
 /* A select sizes itself to its longest option (合計残高試算表 for reports). */
-.pager select { max-width: 100%; }
 .pager-step { padding: 4px 12px; font-size: 14px; }
-.pager--main select { font-size: 16px; font-weight: 700; padding: 6px 8px; }
+/* Wide enough for the longest title (合計残高試算表) so ＜＞ stay put. */
+.pager-title { margin: 0; min-width: 7.5em; font-size: 16px; }
 .pager--sub { margin-bottom: 10px; }
 
 .flow { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0; margin: 10px 0 4px; font-size: 12px; }
@@ -240,8 +240,6 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .report-table .strong { font-weight: 700; }
 .report-table .no, .report-table .dir { color: var(--muted); text-align: center; width: 3em; }
 .report-table .desc { color: var(--muted); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ledger-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.ledger-head small { color: var(--muted); }
 
 /* 勘定式 statements */
 .tform { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
@@ -285,7 +283,7 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .picker-trigger .badge { flex: 0 1 auto; min-width: 0; }
 .picker-trigger[aria-expanded="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
 .picker-placeholder { color: var(--muted); padding-left: 2px; }
-.picker-caret { margin-left: auto; color: var(--muted); font-size: 11px; }
+.picker-caret { margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; }
 .picker-pop {
   position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px);
   max-height: min(60vh, 460px); overflow: auto; padding: 8px;
@@ -296,12 +294,19 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .picker-pop:focus-visible { box-shadow: 0 0 0 2px var(--ink), 0 12px 32px rgb(15 23 42 / .18); }
 .picker-group + .picker-group { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .picker-group-head { display: flex; align-items: center; gap: 6px; }
-.picker-toggle { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.picker-toggle { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .picker-toggle small { font-weight: 400; }
-.picker-chevron { width: 1em; }
-.picker-add { margin-left: auto; padding: 0 8px; }
+.picker-chevron { width: 1em; font-size: 18px; line-height: 1; }
+.picker-add {
+  min-width: 2.4em; padding: 1px 8px; line-height: 1.5; font-weight: 700;
+  border: 2px dashed #94a3b8; background: #fff; color: var(--muted); border-radius: 4px;
+}
+.picker-add.is-pl { border-radius: 9999px; }
+.picker-add:hover { color: var(--ink); border-color: var(--ink); }
 .picker-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 4px 4px; align-items: center; }
-.picker-option { border-radius: 9999px; padding: 2px; cursor: pointer; outline: 2px solid transparent; }
+.picker-option { padding: 2px; cursor: pointer; outline: 2px solid transparent; }
+.picker-option.is-bs { border-radius: 6px; }
+.picker-option.is-pl { border-radius: 9999px; }
 .picker-option.is-active { outline-color: var(--ink); }
 .picker-option.is-selected .badge { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
 .picker-option.is-dim { opacity: .45; }

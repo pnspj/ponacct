@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
-import { CATEGORIES, CATEGORY, OPPOSITE, SIDE_LABEL, STATEMENT_LABEL } from '../../domain/categories';
+import { CATEGORIES, OPPOSITE } from '../../domain/categories';
 import { accountsIn } from '../../domain/ledger';
 import { generalLedger, usedAccounts } from '../../domain/reports';
 import type { AccountId, Book } from '../../domain/types';
-import { Badge } from '../Badge';
 import { yen } from '../format';
 import { AccountPicker } from '../AccountPicker';
 import { Pager } from '../Pager';
@@ -38,7 +37,6 @@ export function LedgerPage({ book, accountId, onAccount }: Props) {
 
   if (!ledger) return <p className="empty">勘定科目がありません</p>;
   const { account, rows } = ledger;
-  const c = CATEGORY[account.category];
 
   return (
     <>
@@ -57,10 +55,6 @@ export function LedgerPage({ book, accountId, onAccount }: Props) {
         />
       </Pager>
 
-      <div className="ledger-head">
-        <Badge name={account.name} category={account.category} />
-        <small>{`${c.label}（${STATEMENT_LABEL[c.statement]}）・増加は${SIDE_LABEL[c.home]}`}</small>
-      </div>
 
       {rows.length === 0 ? (
         <p className="empty">この科目の仕訳はありません</p>

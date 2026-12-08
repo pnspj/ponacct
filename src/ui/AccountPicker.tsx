@@ -172,20 +172,6 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
                     {`${c.label}（${STATEMENT_LABEL[c.statement]}）`}
                     <small>{rows.length}</small>
                   </button>
-                  {onAdd && (
-                    <button
-                      type="button"
-                      className="icon-btn picker-add"
-                      title={`${c.label}の科目を追加`}
-                      aria-label={`${c.label}の科目を追加`}
-                      onClick={() => {
-                        if (!isOpen) toggle(c.key);
-                        setAdding(c.key);
-                      }}
-                    >
-                      ＋
-                    </button>
-                  )}
                 </div>
                 {isOpen && (
                   <div className="picker-options">
@@ -201,7 +187,7 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
                           }}
                           role="option"
                           aria-selected={a.id === value}
-                          className={`picker-option${a.id === active ? ' is-active' : ''}${a.id === value ? ' is-selected' : ''}${dim ? ' is-dim' : ''}`}
+                          className={`picker-option is-${c.statement.toLowerCase()}${a.id === active ? ' is-active' : ''}${a.id === value ? ' is-selected' : ''}${dim ? ' is-dim' : ''}`}
                           onPointerDown={(e) => e.preventDefault()}
                           onClick={() => choose(a.id)}
                         >
@@ -209,16 +195,28 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
                         </div>
                       );
                     })}
-                    {adding === c.key && onAdd && (
-                      <AddAccountInput
-                        category={c.key}
-                        onAdd={(name) => choose(onAdd(c.key, name))}
-                        onDone={() => {
-                          setAdding(null);
-                          listRef.current?.focus();
-                        }}
-                      />
-                    )}
+                    {/* ＋ sits after the last account: the new one lands right here. */}
+                    {onAdd &&
+                      (adding === c.key ? (
+                        <AddAccountInput
+                          category={c.key}
+                          onAdd={(name) => choose(onAdd(c.key, name))}
+                          onDone={() => {
+                            setAdding(null);
+                            listRef.current?.focus();
+                          }}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className={`picker-add is-${c.statement.toLowerCase()}`}
+                          title={`${c.label}の科目を追加`}
+                          aria-label={`${c.label}の科目を追加`}
+                          onClick={() => setAdding(c.key)}
+                        >
+                          ＋
+                        </button>
+                      ))}
                   </div>
                 )}
               </div>
