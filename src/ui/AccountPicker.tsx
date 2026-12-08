@@ -98,14 +98,19 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
     const cur = rectOf(visible[i]!);
     if (!cur) return null;
     const cx = cur.left + cur.width / 2;
+    // Rows are matched by vertical centre: the ＋ is shorter than a badge, so its top edge
+    // sits lower than its neighbours' and would otherwise count as a row of its own.
+    const cy = cur.top + cur.height / 2;
     const rows = visible.flatMap((key) => {
       const r = rectOf(key);
-      const ahead = r && (dir === 'up' ? r.bottom <= cur.top + 1 : r.top >= cur.bottom - 1);
-      return r && ahead ? [{ id: key, top: r.top, dx: Math.abs(r.left + r.width / 2 - cx) }] : [];
+      if (!r) return [];
+      const y = r.top + r.height / 2;
+      const ahead = dir === 'up' ? y < cy - cur.height / 2 : y > cy + cur.height / 2;
+      return ahead ? [{ id: key, y, dx: Math.abs(r.left + r.width / 2 - cx) }] : [];
     });
     if (rows.length === 0) return null;
-    const rowTop = dir === 'up' ? Math.max(...rows.map((r) => r.top)) : Math.min(...rows.map((r) => r.top));
-    const row = rows.filter((r) => Math.abs(r.top - rowTop) < 2).sort((a, b) => a.dx - b.dx);
+    const rowY = dir === 'up' ? Math.max(...rows.map((r) => r.y)) : Math.min(...rows.map((r) => r.y));
+    const row = rows.filter((r) => Math.abs(r.y - rowY) < cur.height / 2).sort((a, b) => a.dx - b.dx);
     return row[0]?.id ?? null;
   };
 
