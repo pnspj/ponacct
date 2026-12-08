@@ -57,7 +57,7 @@ export function DataMenu({ book, onLoad }: Props) {
 
   return (
     <>
-      <button type="button" className="icon-btn header-menu" onClick={open}>データ</button>
+      <button type="button" className="icon-btn header-btn" onClick={open}>データ</button>
       <dialog
         ref={dialogRef}
         className="data-dialog"

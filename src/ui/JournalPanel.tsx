@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { parseDraft, type BookAction, type JournalDraft } from '../domain/book';
-import { CATEGORIES, CATEGORY, SIDE_LABEL, STATEMENT_LABEL, effect, type Side } from '../domain/categories';
-import { accountMap, accountsIn } from '../domain/ledger';
-import { newJournalId, type Book, type JournalEntry, type JournalId } from '../domain/types';
+import { CATEGORY, SIDE_LABEL, effect, type CategoryKey, type Side } from '../domain/categories';
+import { accountMap } from '../domain/ledger';
+import { newAccountId, newJournalId, type AccountId, type Book, type JournalEntry, type JournalId } from '../domain/types';
+import { AccountPicker } from './AccountPicker';
 import { journalNumbers } from '../domain/reports';
 import { Badge } from './Badge';
 import { yen } from './format';
@@ -21,6 +22,12 @@ export function JournalPanel({ book, dispatch }: Props) {
   const amountRef = useRef<HTMLInputElement>(null);
   const byId = accountMap(book);
   const numbers = journalNumbers(book);
+
+  const addAccount = (category: CategoryKey, name: string): AccountId => {
+    const id = newAccountId();
+    dispatch({ type: 'account/add', id, name, category });
+    return id;
+  };
 
   const update = (patch: Partial<JournalDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -76,28 +83,22 @@ export function JournalPanel({ book, dispatch }: Props) {
   return (
     <>
       <h2>仕訳入力</h2>
-      <form className={`journal-form jgrid${editingId ? ' is-editing' : ''}`} autoComplete="off" onSubmit={onSubmit}>
+      <form className={`journal-form jgrid picker-host${editingId ? ' is-editing' : ''}`} autoComplete="off" onSubmit={onSubmit}>
         <div className="jno" title={editingId ? '編集中の仕訳の番号' : '次の仕訳の番号'}>
           {editingId ? numbers.get(editingId) : book.journals.length + 1}
         </div>
         {picks.map(({ side, id }) => (
-          <label key={side}>
-            {SIDE_LABEL[side]}科目
-            <select
-              required
-              value={byId.has(id) ? id : ''}
-              onChange={(e) => update(side === 'debit' ? { debitAccountId: e.target.value } : { creditAccountId: e.target.value })}
-            >
-              <option value="">選択</option>
-              {CATEGORIES.map((c) => (
-                <optgroup key={c.key} label={`${c.label}（${STATEMENT_LABEL[c.statement]}）`}>
-                  {accountsIn(book.accounts, c.key).map((a) => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+          <div key={side} className="field">
+            <span className="field-label">{SIDE_LABEL[side]}科目</span>
+            <AccountPicker
+              label={`${SIDE_LABEL[side]}科目`}
+              accounts={book.accounts}
+              value={byId.has(id) ? (id as AccountId) : null}
+              side={side}
+              onChange={(next) => update(side === 'debit' ? { debitAccountId: next } : { creditAccountId: next })}
+              onAdd={addAccount}
+            />
+          </div>
         ))}
         <label>
           金額
@@ -127,17 +128,9 @@ export function JournalPanel({ book, dispatch }: Props) {
         </div>
       </form>
 
-      {/* Preview cells sit in the same grid columns as the selects above them. */}
+      {/* The pickers already show the badges as they will land; this line explains them. */}
       <div className="preview jgrid" aria-live="polite">
         <div />
-        {picks.map(({ side, id }) => {
-          const acc = byId.get(id);
-          return acc ? (
-            <div key={side}><Badge name={acc.name} category={acc.category} side={side} showSign /></div>
-          ) : (
-            <div key={side} className="empty">{SIDE_LABEL[side]}：未選択</div>
-          );
-        })}
         <div className="preview-note">
           {picks
             .flatMap(({ side, id }) => {

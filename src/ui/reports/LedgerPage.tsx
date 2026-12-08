@@ -5,6 +5,7 @@ import { generalLedger, usedAccounts } from '../../domain/reports';
 import type { AccountId, Book } from '../../domain/types';
 import { Badge } from '../Badge';
 import { yen } from '../format';
+import { AccountPicker } from '../AccountPicker';
 import { Pager } from '../Pager';
 import { AccountLink } from './AccountLink';
 
@@ -43,19 +44,17 @@ export function LedgerPage({ book, accountId, onAccount }: Props) {
     <>
       <Pager
         label="勘定科目"
-        className="pager--sub"
+        className="pager--sub picker-host"
         onPrev={prev ? () => onAccount(prev.id) : null}
         onNext={next ? () => onAccount(next.id) : null}
       >
-        <select aria-label="勘定科目" value={account.id} onChange={(e) => onAccount(e.target.value as AccountId)}>
-          {CATEGORIES.map((cat) => (
-            <optgroup key={cat.key} label={`${cat.label}（${STATEMENT_LABEL[cat.statement]}）`}>
-              {accountsIn(book.accounts, cat.key).map((a) => (
-                <option key={a.id} value={a.id}>{used.has(a.id) ? a.name : `${a.name}（仕訳なし）`}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <AccountPicker
+          label="勘定科目"
+          accounts={book.accounts}
+          value={account.id}
+          onChange={onAccount}
+          dimmed={(a) => (used.has(a.id) ? null : '仕訳なし')}
+        />
       </Pager>
 
       <div className="ledger-head">

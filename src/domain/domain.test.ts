@@ -138,10 +138,10 @@ describe('storage', () => {
 
   it('reads data saved by v0.1 and writes the same layout back', () => {
     const saved = parseSaved(v01);
-    expect(saved?.tab).toBe('accounts');
     expect(saved?.book.accounts.map((a) => a.name)).toEqual(['キャッシュ', '資本金', '建物']);
     expect(saved?.view).toEqual(DEFAULT_VIEW);
-    expect(JSON.parse(serialize(saved!))).toEqual({ ...v01, view: DEFAULT_VIEW });
+    const { tab: _tab, ...rest } = v01;
+    expect(JSON.parse(serialize(saved!))).toEqual({ ...rest, view: DEFAULT_VIEW });
   });
 
   it('keeps the result-pane view and drops a ledger account that no longer exists', () => {

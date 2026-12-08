@@ -7,8 +7,6 @@ import type { Account, AccountId, Book, JournalEntry, JournalId } from './types'
 
 export const STORAGE_KEY = 'ponacct:v1';
 
-export type Tab = 'journal' | 'accounts';
-
 /** Result-pane pages, in the order the books are made. */
 export const PAGE_KEYS = ['balance', 'ledger', 'trial', 'pl', 'bs'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
@@ -24,7 +22,6 @@ export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null };
 
 export interface Saved {
   readonly book: Book;
-  readonly tab: Tab;
   readonly view: View;
 }
 
@@ -46,7 +43,6 @@ const journalSchema = z.object({
 const savedSchema = z.object({
   accounts: z.array(z.unknown()),
   journals: z.array(z.unknown()),
-  tab: z.unknown().optional(),
   view: z.unknown().optional(),
 });
 
@@ -82,12 +78,12 @@ export function parseSaved(raw: unknown): Saved | null {
   const view: View = v.success
     ? { page: v.data.page, ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null }
     : DEFAULT_VIEW;
-  return { book: { accounts, journals }, tab: top.data.tab === 'accounts' ? 'accounts' : 'journal', view };
+  return { book: { accounts, journals }, view };
 }
 
-/** v0.1 layout ({ accounts, journals, tab } at the top level) plus `view`, which v0.1 ignores. */
-export const serialize = ({ book, tab, view }: Saved): string =>
-  JSON.stringify({ accounts: book.accounts, journals: book.journals, tab, view });
+/** v0.1 layout ({ accounts, journals } at the top level) plus `view`. v0.1's `tab` is read and ignored. */
+export const serialize = ({ book, view }: Saved): string =>
+  JSON.stringify({ accounts: book.accounts, journals: book.journals, view });
 
 /** Export file: the book alone, in the same layout, so it reads back through the same checks. */
 export const exportBook = (book: Book): string =>

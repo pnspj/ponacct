@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import type { BookAction } from '../domain/book';
 import { CATEGORIES, SIDE_LABEL, STATEMENT_LABEL, type CategoryKey } from '../domain/categories';
 import { accountsIn, isAccountUsed } from '../domain/ledger';
 import { newAccountId, type Account, type Book } from '../domain/types';
+import { AddAccountInput } from './AddAccountInput';
 import { Badge } from './Badge';
 
 interface Props {
@@ -30,38 +31,47 @@ function NameInput({ account, dispatch }: { account: Account; dispatch: Props['d
   );
 }
 
-export function AccountsPanel({ book, dispatch }: Props) {
-  const [category, setCategory] = useState<CategoryKey>('asset');
-  const [name, setName] = useState('');
-
-  const onAdd = (e: FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    dispatch({ type: 'account/add', id: newAccountId(), name, category });
-    setName('');
-  };
+/** The chart of accounts, edited in a fixed-width dialog opened from the header. */
+export function AccountsDialog({ book, dispatch }: Props) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [adding, setAdding] = useState<CategoryKey | null>(null);
 
   return (
     <>
-      <h2>勘定科目一覧</h2>
-      <form className="account-form" autoComplete="off" onSubmit={onAdd}>
-        <select value={category} onChange={(e) => setCategory(e.target.value as CategoryKey)}>
-          {CATEGORIES.map((c) => (
-            <option key={c.key} value={c.key}>{c.label}</option>
-          ))}
-        </select>
-        <input type="text" placeholder="科目名" required value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" className="primary">追加</button>
-      </form>
-      <div>
+      <button type="button" className="icon-btn header-btn" onClick={() => dialogRef.current?.showModal()}>
+        勘定科目
+      </button>
+      <dialog
+        ref={dialogRef}
+        className="accounts-dialog"
+        onClose={() => setAdding(null)}
+        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+      >
+        <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>
+          ×
+        </button>
+        <h2>勘定科目一覧</h2>
         {CATEGORIES.map((c) => {
           const rows = accountsIn(book.accounts, c.key);
           return (
-            <section key={c.key} className="cat-section">
-              <h3>
+            <details key={c.key} className={`cat-section cat-${c.key}`} open>
+              <summary>
                 <Badge name={c.label} category={c.key} />
                 <small>{`${STATEMENT_LABEL[c.statement]}・増加は${SIDE_LABEL[c.home]}・${rows.length}科目`}</small>
-              </h3>
+                <button
+                  type="button"
+                  className="icon-btn cat-add"
+                  title={`${c.label}の科目を追加`}
+                  aria-label={`${c.label}の科目を追加`}
+                  onClick={(e) => {
+                    e.preventDefault(); // don't toggle the <details>
+                    e.currentTarget.closest('details')!.open = true;
+                    setAdding(c.key);
+                  }}
+                >
+                  ＋
+                </button>
+              </summary>
               <ol className="account-rows">
                 {rows.map((a, i) => {
                   const used = isAccountUsed(book, a.id);
@@ -82,11 +92,25 @@ export function AccountsPanel({ book, dispatch }: Props) {
                     </li>
                   );
                 })}
+                {adding === c.key && (
+                  <li className="account-row">
+                    <span className="ord">{rows.length + 1}</span>
+                    <span />
+                    <AddAccountInput
+                      category={c.key}
+                      onAdd={(name) => {
+                        dispatch({ type: 'account/add', id: newAccountId(), name, category: c.key });
+                        setAdding(null);
+                      }}
+                      onDone={() => setAdding(null)}
+                    />
+                  </li>
+                )}
               </ol>
-            </section>
+            </details>
           );
         })}
-      </div>
+      </dialog>
     </>
   );
 }

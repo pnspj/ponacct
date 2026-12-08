@@ -31,21 +31,12 @@ body {
 }
 .logo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: .02em; }
 
-.tabs { display: flex; gap: 4px; }
-.header-menu { margin-left: auto; padding: 6px 14px; }
-.tab {
-  border: 1px solid var(--line);
-  background: #fff;
-  padding: 6px 14px;
-  border-radius: 6px;
-  cursor: pointer;
-  font: inherit;
-}
-.tab.is-active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.header-actions { margin-left: auto; display: flex; gap: 6px; }
+.header-btn { padding: 6px 14px; }
 
 main { padding: 16px 20px 40px; max-width: 1440px; margin: 0 auto; }
 h2 { font-size: 15px; margin: 20px 0 10px; }
-.pane h2:first-child, .tab-panel > h2:first-child { margin-top: 0; }
+.pane h2:first-child { margin-top: 0; }
 
 .pane-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 960px) { .pane-grid { grid-template-columns: 1fr; } }
@@ -95,7 +86,7 @@ h2 { font-size: 15px; margin: 20px 0 10px; }
 .jno { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
 .journal-form .jno { padding-bottom: 8px; }
 .journal-form { align-items: end; }
-.journal-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.journal-form label, .journal-form .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
 .journal-form.is-editing { background: #fefce8; outline: 6px solid #fefce8; border-radius: 4px; }
 .form-actions { display: flex; gap: 4px; }
 .form-actions .primary { flex: 1; padding-inline: 8px; }
@@ -115,7 +106,7 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .form-error { color: var(--c-liability); margin: 6px 0 0; font-size: 12px; }
 
 .preview { margin-top: 6px; min-height: 30px; }
-.preview .preview-note { grid-column: 4 / -1; color: var(--muted); font-size: 12px; }
+.preview .preview-note { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
 .preview .empty { font-size: 12px; }
 
 /* ---------- Journal history ---------- */
@@ -196,12 +187,19 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .block.cat-expense   { --c: var(--c-expense); }
 .balance-note { color: var(--muted); font-size: 12px; margin-top: 8px; }
 
-/* ---------- Account master ---------- */
-.account-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.account-form input { flex: 1; min-width: 160px; }
-.cat-section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
-.cat-section h3 { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-.cat-section h3 small { color: var(--muted); font-weight: 400; }
+/* ---------- Account master (dialog) ---------- */
+.accounts-dialog { width: min(600px, 94vw); max-height: 88vh; border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }
+.accounts-dialog::backdrop { background: rgb(15 23 42 / .45); }
+.accounts-dialog h2 { margin-top: 0; }
+.cat-section { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+.cat-section summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; list-style: none; }
+.cat-section summary::-webkit-details-marker { display: none; }
+.cat-section summary::before { content: '▸'; color: var(--muted); width: 1em; }
+.cat-section[open] summary::before { content: '▾'; }
+.cat-section[open] summary { margin-bottom: 8px; }
+.cat-section summary small { color: var(--muted); font-weight: 400; }
+.cat-add { margin-left: auto; }
+.add-account-input { width: 100%; }
 .account-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .account-row { display: grid; grid-template-columns: 2em 9em minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .account-row .badge { justify-self: start; }
@@ -276,3 +274,37 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .data-items dd span { color: var(--muted); font-size: 12px; }
 .data-items .icon-btn { padding: 4px 10px; }
 .data-message { margin: 16px 0 0; padding: 8px 10px; background: #f0fdf4; border-radius: 6px; font-size: 13px; }
+
+/* ---------- Account picker ---------- */
+.picker-host { position: relative; }
+.picker { min-width: 0; }
+.picker-trigger {
+  display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: 34px;
+  padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: var(--ink); text-align: left;
+}
+.picker-trigger .badge { flex: 0 1 auto; min-width: 0; }
+.picker-trigger[aria-expanded="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.picker-placeholder { color: var(--muted); padding-left: 2px; }
+.picker-caret { margin-left: auto; color: var(--muted); font-size: 11px; }
+.picker-pop {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px);
+  max-height: min(60vh, 460px); overflow: auto; padding: 8px;
+  background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 32px rgb(15 23 42 / .18);
+  font-size: 14px; color: var(--ink);
+}
+.picker-pop:focus { outline: none; }
+.picker-pop:focus-visible { box-shadow: 0 0 0 2px var(--ink), 0 12px 32px rgb(15 23 42 / .18); }
+.picker-group + .picker-group { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.picker-group-head { display: flex; align-items: center; gap: 6px; }
+.picker-toggle { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.picker-toggle small { font-weight: 400; }
+.picker-chevron { width: 1em; }
+.picker-add { margin-left: auto; padding: 0 8px; }
+.picker-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 4px 4px; align-items: center; }
+.picker-option { border-radius: 9999px; padding: 2px; cursor: pointer; outline: 2px solid transparent; }
+.picker-option.is-active { outline-color: var(--ink); }
+.picker-option.is-selected .badge { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+.picker-option.is-dim { opacity: .45; }
+.picker-option:hover .badge { filter: brightness(1.08); }
+.picker-options .add-account-input { width: 12em; }
+.pager .picker { width: 14em; }
