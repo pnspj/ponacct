@@ -8,11 +8,11 @@ import {
   SIDES,
   STATEMENT_LABEL,
   type CategoryKey,
-} from '../domain/categories';
-import { sideTotal, summarize, type Summary } from '../domain/ledger';
-import type { Book } from '../domain/types';
-import { Badge } from './Badge';
-import { yen } from './format';
+} from '../../domain/categories';
+import { sideTotal, summarize, type Summary } from '../../domain/ledger';
+import type { Book } from '../../domain/types';
+import { Badge } from '../Badge';
+import { yen } from '../format';
 
 function BlockContent({ cat, summary }: { cat: CategoryKey; summary: Summary }) {
   const c = CATEGORY[cat];
@@ -38,7 +38,7 @@ function BlockContent({ cat, summary }: { cat: CategoryKey; summary: Summary }) 
 
 const blockClass = (cat: CategoryKey) => `block cat-${cat}${CATEGORY[cat].statement === 'PL' ? ' is-pl' : ''}`;
 
-export function BalancePanel({ book }: { book: Book }) {
+export function BalancePage({ book }: { book: Book }) {
   const summary = useMemo(() => summarize(book), [book]);
   const totals = { debit: sideTotal(summary, 'debit'), credit: sideTotal(summary, 'credit') };
   const grand = Math.max(totals.debit, totals.credit);
@@ -66,7 +66,6 @@ export function BalancePanel({ book }: { book: Book }) {
 
   return (
     <>
-      <h2>5要素バランス</h2>
       <div className="balance">
         <div className="balance-totals">
           {SIDES.map((side) => (

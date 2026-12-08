@@ -3,6 +3,7 @@ import { parseDraft, type BookAction, type JournalDraft } from '../domain/book';
 import { CATEGORIES, CATEGORY, SIDE_LABEL, STATEMENT_LABEL, effect, type Side } from '../domain/categories';
 import { accountMap, accountsIn } from '../domain/ledger';
 import { newJournalId, type Book, type JournalEntry, type JournalId } from '../domain/types';
+import { journalNumbers } from '../domain/reports';
 import { Badge } from './Badge';
 import { yen } from './format';
 
@@ -19,6 +20,7 @@ export function JournalPanel({ book, dispatch }: Props) {
   const [error, setError] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);
   const byId = accountMap(book);
+  const numbers = journalNumbers(book);
 
   const update = (patch: Partial<JournalDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -75,6 +77,9 @@ export function JournalPanel({ book, dispatch }: Props) {
     <>
       <h2>仕訳入力</h2>
       <form className={`journal-form jgrid${editingId ? ' is-editing' : ''}`} autoComplete="off" onSubmit={onSubmit}>
+        <div className="jno" title={editingId ? '編集中の仕訳の番号' : '次の仕訳の番号'}>
+          {editingId ? numbers.get(editingId) : book.journals.length + 1}
+        </div>
         {picks.map(({ side, id }) => (
           <label key={side}>
             {SIDE_LABEL[side]}科目
@@ -124,6 +129,7 @@ export function JournalPanel({ book, dispatch }: Props) {
 
       {/* Preview cells sit in the same grid columns as the selects above them. */}
       <div className="preview jgrid" aria-live="polite">
+        <div />
         {picks.map(({ side, id }) => {
           const acc = byId.get(id);
           return acc ? (
@@ -151,6 +157,7 @@ export function JournalPanel({ book, dispatch }: Props) {
           const credit = byId.get(j.creditAccountId);
           return (
             <li key={j.id} className={`journal-row jgrid${j.id === editingId ? ' is-editing' : ''}`}>
+              <div className="jno">{numbers.get(j.id)}</div>
               <div>{debit && <Badge name={debit.name} category={debit.category} side="debit" />}</div>
               <div>{credit && <Badge name={credit.name} category={credit.category} side="credit" />}</div>
               <div className="amount num-cell">{yen(j.amount)}円</div>

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { bookReducer, parseDraft, presetBook, type BookAction } from './book';
 import { accountsIn, balances, sideTotal, summarize } from './ledger';
-import { loadSaved, parseSaved, serialize } from './storage';
+import { generalLedger, balanceSheet, incomeStatement, trialBalance, usedAccounts } from './reports';
+import { SAMPLES } from './samples';
+import { DEFAULT_VIEW, exportBook, importBook, loadSaved, parseSaved, serialize } from './storage';
 import type { AccountId, Book, JournalId } from './types';
 
 const idOf = (book: Book, name: string): AccountId => {
@@ -138,7 +140,20 @@ describe('storage', () => {
     const saved = parseSaved(v01);
     expect(saved?.tab).toBe('accounts');
     expect(saved?.book.accounts.map((a) => a.name)).toEqual(['キャッシュ', '資本金', '建物']);
-    expect(JSON.parse(serialize(saved!))).toEqual(v01);
+    expect(saved?.view).toEqual(DEFAULT_VIEW);
+    expect(JSON.parse(serialize(saved!))).toEqual({ ...v01, view: DEFAULT_VIEW });
+  });
+
+  it('keeps the result-pane view and drops a ledger account that no longer exists', () => {
+    expect(parseSaved({ ...v01, view: { page: 'trial', ledgerAccountId: 'acc_12' } })?.view).toEqual({ page: 'trial', ledgerAccountId: 'acc_12' });
+    expect(parseSaved({ ...v01, view: { page: 'nope', ledgerAccountId: 'acc_99' } })?.view).toEqual(DEFAULT_VIEW);
+  });
+
+  it('exports a book and imports it back', () => {
+    const b = sample();
+    expect(importBook(exportBook(b))).toEqual(b);
+    expect(importBook('not json')).toBeNull();
+    expect(importBook('{"foo":1}')).toBeNull();
   });
 
   it('drops malformed items one by one', () => {
@@ -162,5 +177,63 @@ describe('storage', () => {
     expect(loadSaved({ getItem: () => '{broken' })).toBeNull();
     expect(loadSaved({ getItem: () => null })).toBeNull();
     expect(parseSaved({ accounts: 'x' })).toBeNull();
+  });
+});
+
+describe('reports', () => {
+  // 現金/資本金 10,000, 現金/買掛金 5,000, 旅費交通費/現金 1,000, plus 売掛金/売上 3,000.
+  const book = (): Book => {
+    const b = sample();
+    return apply(b, { type: 'journal/add', entry: entry(b, '売掛金', '売上', 3000) });
+  };
+
+  it('posts journals to the general ledger with a running balance', () => {
+    const b = book();
+    const l = generalLedger(b, idOf(b, '現金'))!;
+    expect(l.rows.map((r) => [r.no, r.side, r.counter.name, r.amount, r.balance])).toEqual([
+      [1, 'debit', '資本金', 10000, 10000],
+      [2, 'debit', '買掛金', 5000, 15000],
+      [3, 'credit', '旅費交通費', 1000, 14000],
+    ]);
+    expect([l.debitTotal, l.creditTotal, l.balance]).toEqual([15000, 1000, 14000]);
+    expect(generalLedger(b, idOf(b, '資本金'))!.balance).toBe(-10000);
+  });
+
+  it('lists only used accounts in display order', () => {
+    expect(usedAccounts(book()).map((a) => a.name)).toEqual(['現金', '売掛金', '買掛金', '資本金', '売上', '旅費交通費']);
+  });
+
+  it('builds a trial balance whose debit and credit columns agree', () => {
+    const t = trialBalance(book());
+    expect(t.debitTotal).toBe(t.creditTotal);
+    expect(t.debitBalance).toBe(t.creditBalance);
+    expect(t.debitTotal).toBe(19000);
+    expect(t.debitBalance).toBe(18000);
+    expect(t.rows.find((r) => r.account.name === '現金')).toMatchObject({ debitTotal: 15000, creditTotal: 1000, debitBalance: 14000, creditBalance: 0, balanceSide: 'debit' });
+  });
+
+  it('carries net income from the income statement into the balance sheet', () => {
+    const b = book();
+    const pl = incomeStatement(b);
+    expect([pl.revenue.total, pl.expense.total, pl.netIncome, pl.total]).toEqual([3000, 1000, 2000, 3000]);
+    const bs = balanceSheet(b);
+    expect(bs.netIncome).toBe(2000);
+    expect([bs.debitTotal, bs.creditTotal]).toEqual([17000, 17000]);
+  });
+
+  it('handles a net loss', () => {
+    const pl = incomeStatement(sample());
+    expect([pl.netIncome, pl.total]).toEqual([-1000, 1000]);
+    const bs = balanceSheet(sample());
+    expect(bs.debitTotal).toBe(bs.creditTotal);
+  });
+
+  it('ships sample books that survive validation and balance', () => {
+    for (const s of SAMPLES) {
+      const b = s.book();
+      expect(importBook(exportBook(b))).toEqual(b);
+      const bs = balanceSheet(b);
+      expect(bs.debitTotal).toBe(bs.creditTotal);
+    }
   });
 });

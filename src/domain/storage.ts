@@ -9,9 +9,23 @@ export const STORAGE_KEY = 'ponacct:v1';
 
 export type Tab = 'journal' | 'accounts';
 
+/** Result-pane pages, in the order the books are made. */
+export const PAGE_KEYS = ['balance', 'ledger', 'trial', 'pl', 'bs'] as const;
+export type PageKey = (typeof PAGE_KEYS)[number];
+
+/** What the result pane shows. */
+export interface View {
+  readonly page: PageKey;
+  /** The account open in the general ledger; null = pick the first used one. */
+  readonly ledgerAccountId: AccountId | null;
+}
+
+export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null };
+
 export interface Saved {
   readonly book: Book;
   readonly tab: Tab;
+  readonly view: View;
 }
 
 const accountSchema = z.object({
@@ -33,6 +47,12 @@ const savedSchema = z.object({
   accounts: z.array(z.unknown()),
   journals: z.array(z.unknown()),
   tab: z.unknown().optional(),
+  view: z.unknown().optional(),
+});
+
+const viewSchema = z.object({
+  page: z.enum(PAGE_KEYS).catch(DEFAULT_VIEW.page),
+  ledgerAccountId: z.string().nullable().catch(null),
 });
 
 /** Keep the items that parse; drop the rest individually instead of rejecting the whole file. */
@@ -58,12 +78,29 @@ export function parseSaved(raw: unknown): Saved | null {
       amount: j.amount,
       description: j.description,
     }));
-  return { book: { accounts, journals }, tab: top.data.tab === 'accounts' ? 'accounts' : 'journal' };
+  const v = viewSchema.safeParse(top.data.view);
+  const view: View = v.success
+    ? { page: v.data.page, ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null }
+    : DEFAULT_VIEW;
+  return { book: { accounts, journals }, tab: top.data.tab === 'accounts' ? 'accounts' : 'journal', view };
 }
 
-/** v0.1 layout: { accounts, journals, tab } at the top level. Kept so saved data survives upgrades. */
-export const serialize = ({ book, tab }: Saved): string =>
-  JSON.stringify({ accounts: book.accounts, journals: book.journals, tab });
+/** v0.1 layout ({ accounts, journals, tab } at the top level) plus `view`, which v0.1 ignores. */
+export const serialize = ({ book, tab, view }: Saved): string =>
+  JSON.stringify({ accounts: book.accounts, journals: book.journals, tab, view });
+
+/** Export file: the book alone, in the same layout, so it reads back through the same checks. */
+export const exportBook = (book: Book): string =>
+  JSON.stringify({ app: 'ponacct', accounts: book.accounts, journals: book.journals }, null, 2);
+
+/** Parse an export file. Null when it is not JSON or has no accounts/journals arrays. */
+export function importBook(text: string): Book | null {
+  try {
+    return parseSaved(JSON.parse(text))?.book ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export function loadSaved(storage: Pick<Storage, 'getItem'>): Saved | null {
   try {
