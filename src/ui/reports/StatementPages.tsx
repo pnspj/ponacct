@@ -181,7 +181,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok={bs.debitTotal === bs.creditTotal} text="資産 ＝ 負債 ＋ 純資産" />
       <p className="report-note">
-        純資産には、損益計算書で求めた当期純利益が加わります（純損失なら減るので、反転表示・マイナスになります）。これで資産と、負債＋純資産が一致します。
+        純資産には、損益計算書で求めた当期純利益が加わります（純損失なら減るので、枠だけの表示・マイナスになります）。これで資産と、負債＋純資産が一致します。
       </p>
     </>
   );

@@ -61,13 +61,13 @@ h2 { font-size: 15px; margin: 20px 0 10px; }
   vertical-align: middle;
   padding: 2px 10px;
   border: 2px solid var(--c);
-  color: var(--c);
-  background: #fff;
+  color: #fff;
+  background: var(--c);
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
 }
-.badge.is-inverted { background: var(--c); color: #fff; }
+.badge.is-inverted { background: #fff; color: var(--c); }
 .badge--asset     { --c: var(--c-asset); }
 .badge--liability { --c: var(--c-liability); }
 .badge--equity    { --c: var(--c-equity); }
@@ -75,7 +75,7 @@ h2 { font-size: 15px; margin: 20px 0 10px; }
 .badge--expense   { --c: var(--c-expense); }
 .badge--asset, .badge--liability, .badge--equity { border-radius: 4px; }
 .badge--revenue, .badge--expense { border-radius: 9999px; }
-.badge--plug { border-style: dashed; color: var(--muted); border-color: var(--muted); }
+.badge--plug { border-style: dashed; color: var(--muted); border-color: var(--muted); background: #fff; }
 .badge .sign { font-size: 11px; opacity: .85; margin-left: 4px; }
 
 /* ---------- Journal grid: form, preview and history share one column template ---------- */
