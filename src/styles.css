@@ -97,7 +97,9 @@ dialog { background: var(--surface); color: var(--ink); }
 .cat-revenue, .badge--revenue { --c: var(--c-revenue); --c-on: var(--c-revenue-on); --c-ink: var(--c-revenue-ink); --c-tint: var(--c-revenue-tint); --c-tint-hover: var(--c-revenue-tint-hover); }
 .cat-expense, .badge--expense { --c: var(--c-expense); --c-on: var(--c-expense-on); --c-ink: var(--c-expense-ink); --c-tint: var(--c-expense-tint); --c-tint-hover: var(--c-expense-tint-hover); }
 /* Grayscale cannot separate equity from its B/S neighbours by tone alone: give it a double border. */
-:root[data-equity-double] .badge--equity { border-style: double; border-width: 3px; padding: 1px 9px; }
+[data-equity-double] .badge--equity { border-style: double; border-width: 3px; padding: 1px 9px; }
+/* On a filled badge the double line must contrast with the fill, so draw it in the text color. */
+[data-equity-double] .badge--equity:not(.is-inverted) { border-color: var(--c-on); }
 
 /* ---------- Journal grid: form, preview and history share one column template ---------- */
 .jgrid {
@@ -334,3 +336,31 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .picker-option:hover .badge { filter: brightness(1.08); }
 .picker-options .add-account-input { width: 12em; }
 .pager .picker { width: 14em; }
+
+/* ---------- Display dialog ---------- */
+.display-dialog { width: min(820px, 94vw); max-height: 90vh; border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }
+.display-dialog h2 { margin-top: 0; }
+.display-dialog h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
+.display-dialog h3:first-child { margin-top: 0; }
+.display-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
+@media (max-width: 700px) { .display-layout { grid-template-columns: 1fr; } }
+.choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice-item { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--field-border); border-radius: 8px; cursor: pointer; background: var(--surface); }
+.choice-item.is-checked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choice-item input { margin: 0; accent-color: var(--ink); }
+.swatch { display: inline-flex; gap: 2px; }
+.swatch span { width: 10px; height: 14px; border-radius: 2px; }
+.custom-colors { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; }
+.custom-colors label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.custom-colors input[type="color"] { width: 32px; height: 26px; padding: 0; border: 1px solid var(--field-border); border-radius: 4px; background: none; }
+.contrast-warnings { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--highlight); color: var(--ink); font-size: 12px; }
+.contrast-warnings p { margin: 0 0 4px; font-weight: 600; }
+.contrast-warnings ul { margin: 0; padding-left: 18px; }
+.display-reset { margin: 16px 0 0; }
+.display-previews { display: grid; gap: 10px; }
+.theme-preview { width: 250px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.theme-preview-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.theme-preview-row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 5px 8px; background: var(--c-tint); border-bottom: 1px dashed var(--field-border); }
+.theme-preview-label { font-size: 12px; font-weight: 600; color: var(--c-ink); }
+.theme-preview-check { margin: 8px 0 0; font-size: 12px; color: var(--ok); }
+.theme-preview-danger { color: var(--danger); margin-left: 10px; }
