@@ -84,16 +84,39 @@ const Check = ({ ok, text }: { ok: boolean; text: string }) => (
   <p className={`balance-check ${ok ? 'ok' : 'ng'}`}>{ok ? `✓ ${text}` : '✗ 貸借不一致'}</p>
 );
 
-/** Net income is not an account; it is drawn as an equity badge because that is where it ends up. */
-const NetIncome = ({ value, to, hint, onPage }: { value: number; to: PageKey; hint: string; onPage: Props['onPage'] }) => (
+const netLabel = (netIncome: number) => (netIncome >= 0 ? '当期純利益' : '当期純損失');
+
+/**
+ * On the income statement net income is only the balancing figure that evens the two sides,
+ * not an account placed on a side, so it gets a neutral badge and a positive amount.
+ */
+const NetIncomePlug = ({ netIncome, onPage }: { netIncome: number; onPage: Props['onPage'] }) => (
   <Line
-    value={value}
+    value={Math.abs(netIncome)}
+    badge={
+      <button type="button" className="badge-link" onClick={() => onPage('bs')}>
+        <span className="badge badge--plug" title={`${netLabel(netIncome)}：左右の合計をそろえる差額（クリックで貸借対照表へ）`}>
+          {netLabel(netIncome)}
+        </span>
+      </button>
+    }
+  />
+);
+
+/**
+ * On the balance sheet it becomes part of equity: a profit increases it (normal badge),
+ * a loss decreases it (inverted badge, negative amount) — the same rule as any equity account.
+ */
+const NetIncomeEquity = ({ netIncome, onPage }: { netIncome: number; onPage: Props['onPage'] }) => (
+  <Line
+    value={netIncome}
     badge={
       <AccountLink
-        name={value >= 0 ? '当期純利益' : '当期純損失'}
+        name={netLabel(netIncome)}
         category="equity"
-        hint={hint}
-        onOpen={() => onPage(to)}
+        side={netIncome >= 0 ? 'credit' : 'debit'}
+        hint="損益計算書から引き継ぎ。クリックで損益計算書へ"
+        onOpen={() => onPage('pl')}
       />
     }
   />
@@ -103,7 +126,7 @@ export function IncomeStatementPage({ book, onAccount, onPage }: Props) {
   const pl = useMemo(() => incomeStatement(book), [book]);
   if (book.journals.length === 0) return <p className="empty">まだ仕訳がありません</p>;
   const profit = pl.netIncome >= 0;
-  const net = <NetIncome value={Math.abs(pl.netIncome)} to="bs" hint="クリックで貸借対照表へ" onPage={onPage} />;
+  const net = <NetIncomePlug netIncome={pl.netIncome} onPage={onPage} />;
 
   return (
     <>
@@ -125,7 +148,7 @@ export function IncomeStatementPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok text={`収益 ${yen(pl.revenue.total)} − 費用 ${yen(pl.expense.total)} ＝ 当期純${profit ? '利益' : '損失'} ${yen(Math.abs(pl.netIncome))}`} />
       <p className="report-note">
-        収益と費用の差額が当期純利益です。差額を少ない側に置くと左右の合計がそろいます。当期純利益は純資産を増やすので、貸借対照表の純資産に引き継がれます（クリックで移動）。
+        収益と費用の差額が当期純利益（費用の方が多ければ当期純損失）です。差額を少ない側に置いて左右の合計をそろえます。科目ではないので、点線のバッジで表示します。差額は貸借対照表の純資産に引き継がれます（クリックで移動）。
       </p>
     </>
   );
@@ -150,7 +173,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
                 section={bs.equity}
                 subtotal={bs.equity.total + bs.netIncome}
                 onAccount={onAccount}
-                extra={bs.netIncome !== 0 && <NetIncome value={bs.netIncome} to="pl" hint="損益計算書から引き継ぎ。クリックで損益計算書へ" onPage={onPage} />}
+                extra={bs.netIncome !== 0 && <NetIncomeEquity netIncome={bs.netIncome} onPage={onPage} />}
               />
             )}
           </>
@@ -158,7 +181,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok={bs.debitTotal === bs.creditTotal} text="資産 ＝ 負債 ＋ 純資産" />
       <p className="report-note">
-        純資産には、損益計算書で求めた当期純利益（または純損失）が加わります。これで資産と、負債＋純資産が一致します。
+        純資産には、損益計算書で求めた当期純利益が加わります（純損失なら減るので、反転表示・マイナスになります）。これで資産と、負債＋純資産が一致します。
       </p>
     </>
   );
