@@ -19,6 +19,7 @@ export function JournalPanel({ book, dispatch }: Props) {
   const [draft, setDraft] = useState<JournalDraft>(EMPTY);
   const [editingId, setEditingId] = useState<JournalId | null>(null);
   const [error, setError] = useState('');
+  const [newestFirst, setNewestFirst] = useState(true);
   const amountRef = useRef<HTMLInputElement>(null);
   const byId = accountMap(book);
   const numbers = journalNumbers(book);
@@ -142,10 +143,20 @@ export function JournalPanel({ book, dispatch }: Props) {
       </div>
       {error && <p className="form-error">{error}</p>}
 
-      <h2>仕訳履歴</h2>
+      <div className="history-head">
+        <h2>仕訳履歴</h2>
+        <button
+          type="button"
+          className="icon-btn"
+          title="並び順を切り替える"
+          onClick={() => setNewestFirst((v) => !v)}
+        >
+          {newestFirst ? '新しい順 ↓' : '古い順 ↑'}
+        </button>
+      </div>
       <ol className="journal-list">
         {book.journals.length === 0 && <li className="empty">まだ仕訳がありません</li>}
-        {[...book.journals].reverse().map((j) => {
+        {(newestFirst ? [...book.journals].reverse() : book.journals).map((j) => {
           const debit = byId.get(j.debitAccountId);
           const credit = byId.get(j.creditAccountId);
           return (

@@ -142,6 +142,9 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .preview .empty { font-size: 12px; }
 
 /* ---------- Journal history ---------- */
+.history-head { display: flex; align-items: center; gap: 10px; margin: 20px 0 10px; }
+.history-head h2 { margin: 0; }
+.history-head .icon-btn { font-size: 12px; }
 .journal-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .journal-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .journal-row.is-editing { background: var(--highlight); }
