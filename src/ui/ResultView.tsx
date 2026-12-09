@@ -36,7 +36,7 @@ const PAGES: Record<PageKey, { label: string; short: string; lead: string }> = {
   bs: {
     label: '貸借対照表',
     short: '貸借',
-    lead: '試算表の資産・負債・純資産に、損益計算書の当期純利益を加えた期末の財政状態です。',
+    lead: '試算表の資産・負債・純資産に、損益計算書の当期純利益を繰越利益剰余金として加えた期末の財政状態です。',
   },
 };
 

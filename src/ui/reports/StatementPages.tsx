@@ -112,10 +112,10 @@ const NetIncomeEquity = ({ netIncome, onPage }: { netIncome: number; onPage: Pro
     value={netIncome}
     badge={
       <AccountLink
-        name={netLabel(netIncome)}
+        name="繰越利益剰余金"
         category="equity"
         side={netIncome >= 0 ? 'credit' : 'debit'}
-        hint="損益計算書から引き継ぎ。クリックで損益計算書へ"
+        hint={`損益計算書の${netLabel(netIncome)}を振り替え。クリックで損益計算書へ`}
         onOpen={() => onPage('pl')}
       />
     }
@@ -148,7 +148,7 @@ export function IncomeStatementPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok text={`収益 ${yen(pl.revenue.total)} − 費用 ${yen(pl.expense.total)} ＝ 当期純${profit ? '利益' : '損失'} ${yen(Math.abs(pl.netIncome))}`} />
       <p className="report-note">
-        収益と費用の差額が当期純利益（費用の方が多ければ当期純損失）です。差額を少ない側に置いて左右の合計をそろえます。科目ではないので、点線のバッジで表示します。差額は貸借対照表の純資産に引き継がれます（クリックで移動）。
+        収益と費用の差額が当期純利益（費用の方が多ければ当期純損失）です。差額を少ない側に置いて左右の合計をそろえます。科目ではないので、点線のバッジで表示します。差額は貸借対照表の純資産（繰越利益剰余金）に振り替えられます（クリックで移動）。
       </p>
     </>
   );
@@ -181,7 +181,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok={bs.debitTotal === bs.creditTotal} text="資産 ＝ 負債 ＋ 純資産" />
       <p className="report-note">
-        純資産には、損益計算書で求めた当期純利益が加わります（純損失なら減るので、枠だけの表示・マイナスになります）。これで資産と、負債＋純資産が一致します。
+        損益計算書で求めた当期純利益は、純資産の繰越利益剰余金に振り替えられます（純損失なら減るので、枠だけの表示・マイナスになります）。これで資産と、負債＋純資産が一致します。
       </p>
     </>
   );
