@@ -70,7 +70,12 @@ export function App() {
 
       <main key={generation}>
         <div className="pane-grid">
-          <div className="pane"><JournalPanel book={book} dispatch={dispatch} /></div>
+          <div className="pane"><JournalPanel
+              book={book}
+              dispatch={dispatch}
+              newestFirst={view.historyNewestFirst}
+              onNewestFirst={(historyNewestFirst) => dispatch({ type: 'view/set', view: { historyNewestFirst } })}
+            /></div>
           <div className="pane">
             <ResultView book={book} view={view} onView={(v) => dispatch({ type: 'view/set', view: v })} />
           </div>

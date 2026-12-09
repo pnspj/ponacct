@@ -11,14 +11,16 @@ export const STORAGE_KEY = 'ponacct:v1';
 export const PAGE_KEYS = ['balance', 'ledger', 'trial', 'pl', 'bs'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
-/** What the result pane shows. */
+/** Screen state kept across reloads (not exported with the book). */
 export interface View {
   readonly page: PageKey;
   /** The account open in the general ledger; null = pick the first used one. */
   readonly ledgerAccountId: AccountId | null;
+  /** Journal history order. */
+  readonly historyNewestFirst: boolean;
 }
 
-export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null };
+export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null, historyNewestFirst: true };
 
 export interface Saved {
   readonly book: Book;
@@ -49,6 +51,7 @@ const savedSchema = z.object({
 const viewSchema = z.object({
   page: z.enum(PAGE_KEYS).catch(DEFAULT_VIEW.page),
   ledgerAccountId: z.string().nullable().catch(null),
+  historyNewestFirst: z.boolean().catch(DEFAULT_VIEW.historyNewestFirst),
 });
 
 /** Keep the items that parse; drop the rest individually instead of rejecting the whole file. */
@@ -76,7 +79,10 @@ export function parseSaved(raw: unknown): Saved | null {
     }));
   const v = viewSchema.safeParse(top.data.view);
   const view: View = v.success
-    ? { page: v.data.page, ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null }
+    ? {
+        ...v.data,
+        ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null,
+      }
     : DEFAULT_VIEW;
   return { book: { accounts, journals }, view };
 }

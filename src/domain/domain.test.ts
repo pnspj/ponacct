@@ -145,8 +145,13 @@ describe('storage', () => {
   });
 
   it('keeps the result-pane view and drops a ledger account that no longer exists', () => {
-    expect(parseSaved({ ...v01, view: { page: 'trial', ledgerAccountId: 'acc_12' } })?.view).toEqual({ page: 'trial', ledgerAccountId: 'acc_12' });
+    expect(parseSaved({ ...v01, view: { page: 'trial', ledgerAccountId: 'acc_12' } })?.view).toEqual({ ...DEFAULT_VIEW, page: 'trial', ledgerAccountId: 'acc_12' });
     expect(parseSaved({ ...v01, view: { page: 'nope', ledgerAccountId: 'acc_99' } })?.view).toEqual(DEFAULT_VIEW);
+  });
+
+  it('keeps the journal history order, defaulting to newest first', () => {
+    expect(parseSaved({ ...v01, view: { ...DEFAULT_VIEW, historyNewestFirst: false } })?.view.historyNewestFirst).toBe(false);
+    expect(parseSaved({ ...v01, view: { page: 'trial', ledgerAccountId: null, historyNewestFirst: 'x' } })?.view.historyNewestFirst).toBe(true);
   });
 
   it('exports a book and imports it back', () => {

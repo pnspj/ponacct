@@ -11,11 +11,12 @@ import { yen } from './format';
 interface Props {
   book: Book;
   dispatch: (action: BookAction) => void;
+  newestFirst: boolean;
+  onNewestFirst: (newestFirst: boolean) => void;
 }
 
-export function JournalPanel({ book, dispatch }: Props) {
+export function JournalPanel({ book, dispatch, newestFirst, onNewestFirst }: Props) {
   const [editingId, setEditingId] = useState<JournalId | null>(null);
-  const [newestFirst, setNewestFirst] = useState(true);
   const byId = accountMap(book);
   const numbers = journalNumbers(book);
 
@@ -41,7 +42,7 @@ export function JournalPanel({ book, dispatch }: Props) {
           type="button"
           className="icon-btn"
           title="並び順を切り替える"
-          onClick={() => setNewestFirst((v) => !v)}
+          onClick={() => onNewestFirst(!newestFirst)}
         >
           {newestFirst ? '新しい順 ↓' : '古い順 ↑'}
         </button>
