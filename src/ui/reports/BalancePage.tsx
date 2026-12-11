@@ -75,25 +75,29 @@ export function BalancePage({ book }: { book: Book }) {
           ))}
         </div>
         <div className="balance-box">
-          {SIDES.map((side) => (
-            <div key={side} className="balance-col">
-              {BOX_COLUMNS[side].filter(visible).map((cat) => (
-                <div
-                  key={cat}
-                  className={blockClass(cat)}
-                  role="button"
-                  tabIndex={0}
-                  title="クリックで拡大"
-                  // Block height tracks its share of the side total, so equal sides have equal area.
-                  style={{ flexGrow: grand > 0 ? Math.max(summary[cat].total, 0) / grand : 1 }}
-                  onClick={() => setZoomed(cat)}
-                  onKeyDown={(e) => onBlockKey(e, cat)}
-                >
-                  <BlockContent cat={cat} summary={summary} />
-                </div>
-              ))}
-            </div>
-          ))}
+          {SIDES.map((side) => {
+            const cats = BOX_COLUMNS[side].filter(visible);
+            return (
+              <div key={side} className="balance-col">
+                {cats.map((cat) => (
+                  <div
+                    key={cat}
+                    className={blockClass(cat)}
+                    role="button"
+                    tabIndex={0}
+                    title="クリックで拡大"
+                    // Height, padding and border included, is the block's share of the column, so equal
+                    // amounts get equal heights whatever the number of blocks; before any entry, equal parts.
+                    style={{ flexBasis: `${grand > 0 ? (Math.max(summary[cat].total, 0) / grand) * 100 : 100 / cats.length}%` }}
+                    onClick={() => setZoomed(cat)}
+                    onKeyDown={(e) => onBlockKey(e, cat)}
+                  >
+                    <BlockContent cat={cat} summary={summary} />
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </div>
         <p className={`balance-check ${balanced ? 'ok' : 'ng'}`}>
           {balanced ? '✓ 借方合計 ＝ 貸方合計（資産＋費用 ＝ 負債＋純資産＋収益）' : '✗ 貸借不一致'}
