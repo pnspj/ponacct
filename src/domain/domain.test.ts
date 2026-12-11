@@ -405,4 +405,13 @@ describe('reports', () => {
       expect(bs.debitTotal).toBe(bs.creditTotal);
     }
   });
+
+  it('keeps the shop sample plausible: a small profit and no balance on its wrong side but the contra asset', () => {
+    const b = SAMPLES[0]!.book();
+    expect(b.opening.length).toBeGreaterThan(0);
+    expect(incomeStatement(b).netIncome).toBe(26325);
+    const bal = balances(b);
+    const wrongSide = b.accounts.filter((a) => (bal.get(a.id) ?? 0) < 0).map((a) => a.name);
+    expect(wrongSide).toEqual(['減価償却累計額']);
+  });
 });

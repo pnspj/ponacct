@@ -71,7 +71,7 @@ export function DataMenu({ book, onLoad }: Props) {
           <dt>エクスポート</dt>
           <dd>
             <button type="button" className="icon-btn" onClick={download}>ファイルに保存</button>
-            <span>今の仕訳と勘定科目を JSON ファイルに保存します。</span>
+            <span>今の仕訳・勘定科目・開始残高を JSON ファイルに保存します。</span>
           </dd>
           <dt>インポート</dt>
           <dd>
@@ -93,7 +93,7 @@ export function DataMenu({ book, onLoad }: Props) {
             <button type="button" className="icon-btn danger" onClick={() => load(presetBook(), '初期状態に戻しました')}>
               初期状態に戻す
             </button>
-            <span>勘定科目をプリセットの25科目に戻し、仕訳を0件にします。</span>
+            <span>勘定科目をプリセットの25科目に戻し、仕訳と開始残高を消します。</span>
           </dd>
         </dl>
         {message && <p className="data-message" role="status">{message}</p>}
