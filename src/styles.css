@@ -444,8 +444,8 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 a.icon-btn { display: inline-block; font: inherit; text-decoration: none; }
 .logo-sub { font-size: 14px; font-weight: 600; color: var(--muted); }
 .guide { max-width: 860px; line-height: 1.8; }
-.guide h2 { font-size: 20px; margin: 0 0 12px; }
-.guide h3 { font-size: 15px; margin: 24px 0 8px; }
+.guide-section > h2 { font-size: 20px; margin: 0 0 12px; }
+.guide-section > h3 { font-size: 15px; margin: 28px 0 8px; }
 .guide a { color: var(--ink); }
 .guide-lead { font-size: 15px; }
 .guide-toc { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; }
@@ -469,3 +469,23 @@ a.icon-btn { display: inline-block; font: inherit; text-decoration: none; }
   .guide-section { padding: 16px; }
   .guide-entry { grid-template-columns: 1fr 1fr; }
 }
+.guide-section > h4 { font-size: 14px; margin: 18px 0 4px; }
+.guide-entries { margin: 8px 0 4px; }
+/* The working example: a framed copy of the app's panes. */
+.guide-try { border: 2px dashed var(--line-strong); border-radius: 10px; padding: 10px; margin: 12px 0; background: var(--bg); line-height: 1.5; }
+.guide-try-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; }
+.guide-try-label { color: var(--muted); margin-right: auto; }
+.guide-try-bar button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.guide-try-body { display: grid; gap: 10px; }
+/* Palette gallery: each card carries its own palette's variables. */
+.guide-palettes { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.guide-palette { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface); line-height: 1.5; }
+.guide-palette.is-current { border: 2px solid var(--ink); }
+.guide-palette-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.guide-palette-current { font-size: 12px; color: var(--muted); }
+.guide-palette-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; font-size: 12px; }
+.guide-palette-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+/* Shown-only history rows: no edit/delete column, and the description wraps instead of being cut. */
+.guide-entries .jgrid { --jcols: 2.2em minmax(0, 9.5em) minmax(0, 9.5em) 7em minmax(0, 1fr); }
+.guide-entries .ops { display: none; }
+.guide-entries .desc { white-space: normal; overflow: visible; }
