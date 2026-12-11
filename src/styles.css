@@ -291,6 +291,21 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 /* Wide enough for the longest title (合計残高試算表) so ＜＞ stay put. */
 .pager-title { margin: 0; min-width: 7.5em; font-size: 16px; }
 .pager--sub { margin-bottom: 10px; }
+.ledger-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+
+/* Segmented choice: one pressed button among siblings. */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9999px; overflow: hidden; font-size: 12px; }
+.seg button { border: 0; background: var(--surface); color: var(--muted); padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
+
+/* 標準式: the T's stem between the debit and credit halves. */
+.t-account { table-layout: fixed; }
+.t-account .t-no { width: 2.5em; }
+.t-account .t-amount { width: 6.5em; }
+.t-account td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-account .t-split { border-left: 2px solid var(--ink); }
+.t-account .t-sides th { text-align: center; font-size: 13px; color: var(--ink); border-bottom: 1px solid var(--line); }
 
 .flow { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0; margin: 10px 0 4px; font-size: 12px; }
 .flow li { display: flex; align-items: center; gap: 4px; }

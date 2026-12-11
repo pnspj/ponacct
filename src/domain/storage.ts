@@ -21,9 +21,21 @@ export interface View {
   readonly historyNewestFirst: boolean;
   /** The new-entry form is in compound mode. */
   readonly compoundForm: boolean;
+  /** General-ledger layout: 標準式 (T account) or 残高式 (running balance). */
+  readonly ledgerStyle: LedgerStyle;
 }
 
-export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null, historyNewestFirst: true, compoundForm: false };
+export const LEDGER_STYLES = ['standard', 'balance'] as const;
+export type LedgerStyle = (typeof LEDGER_STYLES)[number];
+
+export const DEFAULT_VIEW: View = {
+  page: 'balance',
+  ledgerAccountId: null,
+  historyNewestFirst: true,
+  compoundForm: false,
+  // 標準式 is what bookkeeping exams draw.
+  ledgerStyle: 'standard',
+};
 
 export interface Saved {
   readonly book: Book;
@@ -74,6 +86,7 @@ const viewSchema = z.object({
   ledgerAccountId: z.string().nullable().catch(null),
   historyNewestFirst: z.boolean().catch(DEFAULT_VIEW.historyNewestFirst),
   compoundForm: z.boolean().catch(DEFAULT_VIEW.compoundForm),
+  ledgerStyle: z.enum(LEDGER_STYLES).catch(DEFAULT_VIEW.ledgerStyle),
 });
 
 /** Keep the items that parse; drop the rest individually instead of rejecting the whole file. */

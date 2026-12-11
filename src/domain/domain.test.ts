@@ -187,6 +187,8 @@ describe('storage', () => {
   it('keeps the journal history order, defaulting to newest first', () => {
     expect(parseSaved({ ...v01, view: { ...DEFAULT_VIEW, historyNewestFirst: false } })?.view.historyNewestFirst).toBe(false);
     expect(parseSaved({ ...v01, view: { page: 'trial', ledgerAccountId: null, historyNewestFirst: 'x' } })?.view.historyNewestFirst).toBe(true);
+    expect(parseSaved({ ...v01, view: { ...DEFAULT_VIEW, ledgerStyle: 'balance' } })?.view.ledgerStyle).toBe('balance');
+    expect(parseSaved({ ...v01, view: { page: 'trial', ledgerAccountId: null } })?.view.ledgerStyle).toBe('standard');
   });
 
   it('exports a book and imports it back', () => {

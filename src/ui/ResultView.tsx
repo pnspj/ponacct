@@ -74,7 +74,13 @@ export function ResultView({ book, view, onView }: Props) {
 
       {view.page === 'balance' && <BalancePage book={book} />}
       {view.page === 'ledger' && (
-        <LedgerPage book={book} accountId={view.ledgerAccountId} onAccount={(id) => onView({ ledgerAccountId: id })} />
+        <LedgerPage
+          book={book}
+          accountId={view.ledgerAccountId}
+          onAccount={(id) => onView({ ledgerAccountId: id })}
+          style={view.ledgerStyle}
+          onStyle={(ledgerStyle) => onView({ ledgerStyle })}
+        />
       )}
       {view.page === 'trial' && <TrialBalancePage book={book} onAccount={openLedger} />}
       {view.page === 'pl' && <IncomeStatementPage book={book} onAccount={openLedger} onPage={go} />}
