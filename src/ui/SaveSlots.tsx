@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { Slot, Slots } from '../domain/storage';
 import type { Book } from '../domain/types';
+import { isComposing } from './keys';
 
 interface Props {
   book: Book;
@@ -50,6 +51,7 @@ export function SaveSlots({ book, slots, onSlots, onLoad, onMessage }: Props) {
   };
 
   const onMemoKey = (e: KeyboardEvent) => {
+    if (isComposing(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       save();

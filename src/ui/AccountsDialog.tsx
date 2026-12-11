@@ -5,6 +5,7 @@ import { accountsIn, isAccountUsed } from '../domain/ledger';
 import { newAccountId, type Account, type Book } from '../domain/types';
 import { AddAccountInput } from './AddAccountInput';
 import { Badge } from './Badge';
+import { isComposing } from './keys';
 
 interface Props {
   book: Book;
@@ -31,7 +32,7 @@ function NameInput({ account, dispatch }: { account: Account; dispatch: Props['d
       disabled={locked}
       title={locked ? LOCKED_HINT : undefined}
       onBlur={(e) => commit(e.currentTarget)}
-      onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget)}
+      onKeyDown={(e) => e.key === 'Enter' && !isComposing(e) && commit(e.currentTarget)}
     />
   );
 }
