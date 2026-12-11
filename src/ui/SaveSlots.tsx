@@ -1,0 +1,116 @@
+import { useState, type KeyboardEvent } from 'react';
+import type { Slot, Slots } from '../domain/storage';
+import type { Book } from '../domain/types';
+
+interface Props {
+  book: Book;
+  slots: Slots;
+  onSlots: (slots: Slots) => void;
+  onLoad: (book: Book) => void;
+  /** Report the outcome in the dialog's message line. */
+  onMessage: (message: string) => void;
+}
+
+const when = (iso: string) => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+const title = (no: number, slot: Slot) => `No.${no}「${slot.memo || 'メモなし'}」（${when(slot.savedAt)} セーブ）`;
+
+/** Five save slots: put the working book aside under a memo and bring it back later. */
+export function SaveSlots({ book, slots, onSlots, onLoad, onMessage }: Props) {
+  // The slot whose memo is being typed before saving.
+  const [editing, setEditing] = useState<{ index: number; memo: string } | null>(null);
+
+  const put = (index: number, slot: Slot | null) => onSlots(slots.map((s, i) => (i === index ? slot : s)));
+
+  const save = () => {
+    if (!editing) return;
+    const { index, memo } = editing;
+    const old = slots[index];
+    if (old && !window.confirm(`${title(index + 1, old)}を、現在のデータで上書きします。元のセーブデータは失われます。よろしいですか？`)) return;
+    put(index, { memo: memo.trim(), savedAt: new Date().toISOString(), book });
+    setEditing(null);
+    onMessage(`No.${index + 1} に現在のデータ（仕訳${book.journals.length}件）をセーブしました`);
+  };
+
+  const load = (index: number, slot: Slot) => {
+    const message = `現在のデータ（仕訳${book.journals.length}件）を ${title(index + 1, slot)}で置き換えます。セーブしていない現在のデータは失われます。よろしいですか？`;
+    if (!window.confirm(message)) return;
+    onLoad(slot.book);
+    onMessage(`No.${index + 1}「${slot.memo || 'メモなし'}」をロードしました`);
+  };
+
+  const remove = (index: number, slot: Slot) => {
+    if (!window.confirm(`${title(index + 1, slot)}を削除します。よろしいですか？`)) return;
+    put(index, null);
+    onMessage(`No.${index + 1} のセーブデータを削除しました`);
+  };
+
+  const onMemoKey = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      save();
+    } else if (e.key === 'Escape') {
+      // Cancel the memo, not the whole dialog.
+      e.preventDefault();
+      setEditing(null);
+    }
+  };
+
+  return (
+    <table className="slots">
+      <thead>
+        <tr>
+          <th className="no">No.</th>
+          <th>メモ</th>
+          <th>セーブ日時</th>
+          <th className="num">仕訳</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {slots.map((slot, i) =>
+          editing?.index === i ? (
+            <tr key={i} className="is-editing">
+              <td className="no">{i + 1}</td>
+              <td colSpan={3}>
+                <input
+                  type="text"
+                  aria-label={`No.${i + 1} のメモ`}
+                  placeholder="メモ（例：過去問1回目 第1問）"
+                  autoFocus
+                  value={editing.memo}
+                  onChange={(e) => setEditing({ index: i, memo: e.target.value })}
+                  onKeyDown={onMemoKey}
+                />
+              </td>
+              <td className="ops">
+                <button type="button" className="primary" onClick={save}>セーブ</button>
+                <button type="button" className="icon-btn" onClick={() => setEditing(null)}>取消</button>
+              </td>
+            </tr>
+          ) : (
+            <tr key={i} className={slot ? undefined : 'is-empty'}>
+              <td className="no">{i + 1}</td>
+              <td className="memo" title={slot?.memo}>{slot ? slot.memo || 'メモなし' : '（空き）'}</td>
+              <td className="when">{slot && when(slot.savedAt)}</td>
+              <td className="num">{slot && `${slot.book.journals.length}件`}</td>
+              <td className="ops">
+                <button type="button" className="icon-btn" onClick={() => setEditing({ index: i, memo: slot?.memo ?? '' })}>セーブ</button>
+                {slot && (
+                  <>
+                    <button type="button" className="icon-btn" onClick={() => load(i, slot)}>ロード</button>
+                    <button type="button" className="icon-btn danger" onClick={() => remove(i, slot)}>削除</button>
+                  </>
+                )}
+              </td>
+            </tr>
+          ),
+        )}
+      </tbody>
+    </table>
+  );
+}

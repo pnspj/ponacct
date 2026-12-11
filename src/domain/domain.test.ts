@@ -3,7 +3,7 @@ import { bookReducer, ENTRY_ERROR, OPENING_ERROR, parseDraft, parseOpening, pres
 import { accountsIn, balances, sideTotal, summarize } from './ledger';
 import { generalLedger, balanceSheet, incomeStatement, trialBalance, usedAccounts } from './reports';
 import { SAMPLES } from './samples';
-import { DEFAULT_VIEW, exportBook, importBook, loadSaved, parseSaved, serialize } from './storage';
+import { DEFAULT_VIEW, EMPTY_SLOTS, exportFile, importFile, loadSaved, loadSlots, parseSaved, parseSlots, saveSlots, serialize, SLOTS_KEY } from './storage';
 import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId } from './types';
 
 const idOf = (book: Book, name: string): AccountId => {
@@ -29,6 +29,9 @@ const compound = (book: Book, debits: [string, number][], credits: [string, numb
 });
 
 const apply = (book: Book, ...actions: BookAction[]) => actions.reduce(bookReducer, book);
+
+/** A book written to an export file and read back. */
+const roundTrip = (book: Book) => importFile(exportFile(book, EMPTY_SLOTS))?.book;
 
 const counterName = (c: Account | 'various' | 'opening') => (c === 'various' ? '諸口' : c === 'opening' ? '前期繰越' : c.name);
 
@@ -270,9 +273,9 @@ describe('storage', () => {
 
   it('exports a book and imports it back', () => {
     const b = sample();
-    expect(importBook(exportBook(b))).toEqual(b);
-    expect(importBook('not json')).toBeNull();
-    expect(importBook('{"foo":1}')).toBeNull();
+    expect(roundTrip(b)).toEqual(b);
+    expect(importFile('not json')).toBeNull();
+    expect(importFile('{"foo":1}')).toBeNull();
   });
 
   it('drops malformed items one by one', () => {
@@ -317,7 +320,27 @@ describe('storage', () => {
     expect(parseSaved({ ...v01, opening: [{ accountId: 'acc_1', amount: 5 }, { accountId: 'missing', amount: 5 }] })?.book.opening).toEqual([]);
     expect(parseSaved({ ...v01, opening: 'x' })?.book.opening).toEqual([]);
     const b = { ...sample(), opening: [{ accountId: 'acc_1' as AccountId, amount: 500 }, { accountId: RETAINED_EARNINGS_ID, amount: 500 }] };
-    expect(importBook(exportBook(b))).toEqual(b);
+    expect(roundTrip(b)).toEqual(b);
+  });
+
+  it('keeps save slots one by one and exports them with the working book', () => {
+    const b = sample();
+    const slot = { memo: '第1問', savedAt: '2026-12-01T03:34:00.000Z', book: b };
+    const slots = parseSlots([slot, null, { memo: 'broken', savedAt: 'x', book: b }, { memo: 'no book', savedAt: slot.savedAt }]);
+    expect(slots).toEqual([slot, null, null, null, null]);
+    expect(parseSlots('x')).toEqual(EMPTY_SLOTS);
+
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    expect(loadSlots(storage)).toEqual(EMPTY_SLOTS);
+    saveSlots(storage, slots);
+    expect(store.has(SLOTS_KEY)).toBe(true);
+    expect(loadSlots(storage)).toEqual(slots);
+
+    const file = importFile(exportFile(presetBook(), slots));
+    expect(file).toEqual({ book: presetBook(), slots });
+    // A version 1 file (no slots) replaces only the working book.
+    expect(importFile(JSON.stringify({ app: 'ponacct', accounts: b.accounts, journals: b.journals }))?.slots).toBeNull();
   });
 
   it('returns null for unreadable data', () => {
@@ -400,7 +423,7 @@ describe('reports', () => {
   it('ships sample books that survive validation and balance', () => {
     for (const s of SAMPLES) {
       const b = s.book();
-      expect(importBook(exportBook(b))).toEqual(b);
+      expect(roundTrip(b)).toEqual(b);
       const bs = balanceSheet(b);
       expect(bs.debitTotal).toBe(bs.creditTotal);
     }

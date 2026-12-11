@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { bookReducer, presetBook, type BookAction } from './domain/book';
-import { DEFAULT_VIEW, loadSaved, save, type Saved, type View } from './domain/storage';
+import { DEFAULT_VIEW, loadSaved, loadSlots, save, saveSlots, type Saved, type Slots, type View } from './domain/storage';
 import type { Book } from './domain/types';
 import { AccountsDialog } from './ui/AccountsDialog';
 import { DataMenu } from './ui/DataMenu';
@@ -42,6 +42,9 @@ export function App() {
 
   useEffect(() => save(localStorage, { book, view }), [book, view]);
 
+  const [slots, setSlots] = useState<Slots>(() => loadSlots(localStorage));
+  useEffect(() => saveSlots(localStorage, slots), [slots]);
+
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs(localStorage));
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
   useEffect(() => {
@@ -66,7 +69,12 @@ export function App() {
           <DisplayDialog prefs={prefs} dark={dark} onChange={setPrefs} />
           <AccountsDialog book={book} dispatch={dispatch} />
           <OpeningDialog book={book} dispatch={dispatch} />
-          <DataMenu book={book} onLoad={(next) => dispatch({ type: 'app/load', book: next })} />
+          <DataMenu
+            book={book}
+            onLoad={(next) => dispatch({ type: 'app/load', book: next })}
+            slots={slots}
+            onSlots={setSlots}
+          />
         </div>
       </header>
 

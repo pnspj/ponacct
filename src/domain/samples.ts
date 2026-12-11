@@ -106,7 +106,7 @@ export const SAMPLES: readonly Sample[] = [
   {
     key: 'shop',
     label: '雑貨店の1か月（2期目）',
-    description: '開始残高から始まり、増資・返品・前払家賃・源泉所得税の預り・複合仕訳などを含む21件の仕訳',
+    description: '開始残高・複合仕訳などを含む21件の仕訳データです。',
     book: () => build(SHOP),
   },
 ];

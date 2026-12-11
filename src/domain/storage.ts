@@ -138,14 +138,84 @@ export function parseSaved(raw: unknown): Saved | null {
 export const serialize = ({ book, view }: Saved): string =>
   JSON.stringify({ accounts: book.accounts, journals: book.journals, opening: book.opening, view });
 
-/** Export file: the book alone, in the same layout, so it reads back through the same checks. */
-export const exportBook = (book: Book): string =>
-  JSON.stringify({ app: 'ponacct', accounts: book.accounts, journals: book.journals, opening: book.opening }, null, 2);
+// ---------- Save slots ----------
+
+/** Save slots live under their own key, apart from the working book. */
+export const SLOTS_KEY = 'ponacct:slots';
+export const SLOT_COUNT = 5;
+
+/** A book put aside under a memo, to switch between pieces of work. */
+export interface Slot {
+  readonly memo: string;
+  /** ISO 8601. */
+  readonly savedAt: string;
+  readonly book: Book;
+}
+
+/** Always SLOT_COUNT long; null is an empty slot. */
+export type Slots = readonly (Slot | null)[];
+
+export const EMPTY_SLOTS: Slots = Array<null>(SLOT_COUNT).fill(null);
+
+const slotSchema = z.object({
+  memo: z.string().catch(''),
+  savedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s))),
+  book: z.unknown(),
+});
+
+/** Each slot is checked like the working book; one that does not read becomes empty, the others stay. */
+export function parseSlots(raw: unknown): Slots {
+  const items = Array.isArray(raw) ? raw : [];
+  return EMPTY_SLOTS.map((_, i) => {
+    const r = slotSchema.safeParse(items[i]);
+    const book = r.success ? parseSaved(r.data.book)?.book : undefined;
+    return r.success && book ? { memo: r.data.memo, savedAt: r.data.savedAt, book } : null;
+  });
+}
+
+const bookJson = (book: Book) => ({ accounts: book.accounts, journals: book.journals, opening: book.opening });
+const slotsJson = (slots: Slots) => slots.map((s) => s && { memo: s.memo, savedAt: s.savedAt, book: bookJson(s.book) });
+
+export function loadSlots(storage: Pick<Storage, 'getItem'>): Slots {
+  try {
+    const text = storage.getItem(SLOTS_KEY);
+    return text == null ? EMPTY_SLOTS : parseSlots(JSON.parse(text));
+  } catch {
+    return EMPTY_SLOTS;
+  }
+}
+
+export function saveSlots(storage: Pick<Storage, 'setItem'>, slots: Slots): void {
+  try {
+    storage.setItem(SLOTS_KEY, JSON.stringify(slotsJson(slots)));
+  } catch {
+    // Storage unavailable or full: keep running in memory.
+  }
+}
+
+// ---------- Export file ----------
+
+/**
+ * Export file: the working book in the saved layout (so it reads back through the same checks) plus the save slots.
+ * Version 1 files (before save slots) are the same without `version` and `slots`.
+ */
+export const exportFile = (book: Book, slots: Slots): string =>
+  JSON.stringify({ app: 'ponacct', version: 2, ...bookJson(book), slots: slotsJson(slots) }, null, 2);
+
+export interface Imported {
+  readonly book: Book;
+  /** Null for a file without save slots (version 1): the slots in the browser are kept. */
+  readonly slots: Slots | null;
+}
 
 /** Parse an export file. Null when it is not JSON or has no accounts/journals arrays; files without `opening` have none. */
-export function importBook(text: string): Book | null {
+export function importFile(text: string): Imported | null {
   try {
-    return parseSaved(JSON.parse(text))?.book ?? null;
+    const raw: unknown = JSON.parse(text);
+    const book = parseSaved(raw)?.book;
+    if (!book) return null;
+    const slots = typeof raw === 'object' && raw !== null && 'slots' in raw ? parseSlots(raw.slots) : null;
+    return { book, slots };
   } catch {
     return null;
   }

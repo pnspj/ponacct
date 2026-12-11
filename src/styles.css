@@ -359,15 +359,46 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .opening-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 
 /* ---------- Data dialog ---------- */
-.data-dialog { width: min(560px, 92vw); border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }
+.data-dialog { width: min(640px, 94vw); max-height: 90vh; border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }
 .data-dialog::backdrop { background: var(--backdrop); }
 .data-dialog h2 { margin-top: 0; }
-.data-items { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; margin: 0; align-items: baseline; }
-.data-items dt { font-weight: 600; grid-column: 1; }
-.data-items dd { grid-column: 2; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-.data-items dd span { color: var(--muted); font-size: 12px; }
-.data-items .icon-btn { padding: 4px 10px; }
-.data-message { margin: 16px 0 0; padding: 8px 10px; background: var(--ok-bg); border-radius: 6px; font-size: 13px; }
+.data-actions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* Each description starts right beside its own button; no shared column across rows. */
+.data-actions li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.data-actions span { color: var(--muted); font-size: 12px; }
+.data-actions .icon-btn { padding: 4px 10px; }
+.data-heading { font-size: 14px; margin: 20px 0 4px; }
+.data-note { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+/* Save slots */
+.slots { width: 100%; border-collapse: collapse; font-size: 13px; }
+.slots th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line-strong); }
+.slots td { padding: 4px 6px; border-bottom: 1px solid var(--line); height: 36px; }
+.slots .no { width: 2.5em; text-align: center; color: var(--muted); }
+.slots .num { text-align: right; white-space: nowrap; }
+.slots .memo { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slots .when { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.slots .ops { white-space: nowrap; text-align: right; }
+.slots .ops button + button { margin-left: 4px; }
+.slots .is-empty .memo { color: var(--muted); }
+.slots input { width: 100%; }
+/* Same height as the small buttons beside it; the colour alone marks it as the main one. */
+.slots button.primary { padding: 4px 10px; }
+/* Too narrow for one line per slot: memo, then date and count, then the buttons. */
+@media (max-width: 560px) {
+  .slots thead { display: none; }
+  .slots tr { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; column-gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .slots td { height: auto; padding: 2px 0; border: 0; }
+  .slots .no { grid-row: 1 / span 3; width: auto; }
+  .slots .memo { grid-column: 2 / 4; max-width: none; }
+  .slots .when, .slots .num { grid-row: 2; font-size: 12px; }
+  .slots .ops { grid-column: 2 / 4; }
+  .slots .is-empty .no { grid-row: auto; }
+  .slots .is-empty .memo { grid-column: 2; }
+  .slots .is-empty .when, .slots .is-empty .num { display: none; }
+  .slots .is-empty .ops { grid-column: 3; }
+  .slots .is-editing td:nth-child(2) { grid-column: 2 / 4; }
+}
+.data-message { margin: 8px 0 0; padding: 8px 10px; background: var(--ok-bg); border-radius: 6px; font-size: 13px; }
 
 /* ---------- Account picker ---------- */
 .picker-host { position: relative; }
