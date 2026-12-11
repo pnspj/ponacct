@@ -1,4 +1,4 @@
-// A ready-made book for trying the reports without typing every entry.
+// Ready-made books: the sample in the data dialog, and the guide's examples (built with the same helper).
 
 import { bookReducer, parseOpening, presetBook } from './book';
 import type { CategoryKey } from './categories';
@@ -12,23 +12,25 @@ export interface Sample {
 }
 
 /** [account, amount] by account name. */
-type Side = readonly (readonly [string, number])[];
+export type Side = readonly (readonly [string, number])[];
 
 /** A single entry as [debit account, credit account, amount, description], or a compound one. */
-type Line =
+export type Line =
   | readonly [string, string, number, string]
   | { readonly debits: Side; readonly credits: Side; readonly description: string };
 
-interface Spec {
+/** A book by account names: the preset plus `accounts`, an optional opening balance and journal lines. */
+export interface BookSpec {
   /** Accounts added to the preset, at the end of their category. */
-  readonly accounts: readonly (readonly [CategoryKey, string])[];
+  readonly accounts?: readonly (readonly [CategoryKey, string])[];
   /** Opening balances, home-side positive: the debit side holds assets, the credit side liabilities and equity. */
-  readonly opening: { readonly debits: Side; readonly credits: Side };
+  readonly opening?: { readonly debits: Side; readonly credits: Side };
   readonly lines: readonly Line[];
 }
 
-const build = (spec: Spec): Book => {
-  const withAccounts = spec.accounts.reduce(
+/** Build a book from a spec; throws on unknown names or an unbalanced opening (caught by the tests). */
+export const buildBook = (spec: BookSpec): Book => {
+  const withAccounts = (spec.accounts ?? []).reduce(
     (b, [category, name]) => bookReducer(b, { type: 'account/add', id: newAccountId(), name, category }),
     presetBook(),
   );
@@ -40,7 +42,7 @@ const build = (spec: Spec): Book => {
   const side = (s: Side) => s.map(([name, amount]) => ({ accountId: id(name), amount }));
   const draft = (s: Side) => s.map(([name, amount]) => ({ accountId: id(name), amount: String(amount) }));
   // Through the form's own rules, so a sample can never hold an unbalanced opening.
-  const opening = parseOpening(withAccounts, { debits: draft(spec.opening.debits), credits: draft(spec.opening.credits) });
+  const opening = parseOpening(withAccounts, { debits: draft(spec.opening?.debits ?? []), credits: draft(spec.opening?.credits ?? []) });
   if (!opening.ok) throw new Error(`Invalid sample opening: ${opening.error}`);
   return {
     accounts: withAccounts.accounts,
@@ -59,7 +61,7 @@ const build = (spec: Spec): Book => {
  * returns on both sides (which show as inverted P/L badges), prepaid rent, an advance from a customer,
  * withheld tax collected and paid, and every kind of entry from single to three-line compound.
  */
-const SHOP: Spec = {
+const SHOP: BookSpec = {
   accounts: [['asset', '減価償却累計額']],
   opening: {
     debits: [
@@ -107,6 +109,6 @@ export const SAMPLES: readonly Sample[] = [
     key: 'shop',
     label: '雑貨店の1か月（2期目）',
     description: '開始残高から始まり、増資・返品・前払家賃・源泉所得税の預り・複合仕訳などを含む21件の仕訳',
-    book: () => build(SHOP),
+    book: () => buildBook(SHOP),
   },
 ];
