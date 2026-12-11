@@ -4,6 +4,7 @@ import { TEXT_CONTRAST } from '../theme/color';
 import { PALETTE_KEYS, PALETTES, UI_THEME_KEYS, UI_THEMES, type PaletteKey } from '../theme/presets';
 import { BRIGHTNESS_KEYS, BRIGHTNESS_LABEL, buildTheme, DEFAULT_PREFS, paletteOf, type Prefs, type Theme } from '../theme/theme';
 import { Badge } from './Badge';
+import { useBackdropClose } from './useBackdropClose';
 
 interface Props {
   prefs: Prefs;
@@ -53,6 +54,7 @@ function Choice<K extends string>({ name, value, options, onPick }: {
 /** Header menu for display preferences: brightness, UI theme and category palette, applied live. */
 export function DisplayDialog({ prefs, dark, onChange }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose();
   const set = (patch: Partial<Prefs>) => onChange({ ...prefs, ...patch });
   const light = useMemo(() => buildTheme(prefs, false), [prefs]);
   const darkTheme = useMemo(() => buildTheme(prefs, true), [prefs]);
@@ -88,7 +90,7 @@ export function DisplayDialog({ prefs, dark, onChange }: Props) {
       <dialog
         ref={dialogRef}
         className="display-dialog"
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        {...backdrop}
       >
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>
           ×

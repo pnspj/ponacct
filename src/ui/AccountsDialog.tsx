@@ -6,6 +6,7 @@ import { newAccountId, type Account, type Book } from '../domain/types';
 import { AddAccountInput } from './AddAccountInput';
 import { Badge } from './Badge';
 import { isComposing } from './keys';
+import { useBackdropClose } from './useBackdropClose';
 
 interface Props {
   book: Book;
@@ -40,6 +41,7 @@ function NameInput({ account, dispatch }: { account: Account; dispatch: Props['d
 /** The chart of accounts, edited in a fixed-width dialog opened from the header. */
 export function AccountsDialog({ book, dispatch }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose();
   const [adding, setAdding] = useState<CategoryKey | null>(null);
 
   return (
@@ -51,7 +53,7 @@ export function AccountsDialog({ book, dispatch }: Props) {
         ref={dialogRef}
         className="accounts-dialog"
         onClose={() => setAdding(null)}
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        {...backdrop}
       >
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>
           ×

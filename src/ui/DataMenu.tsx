@@ -4,6 +4,7 @@ import { SAMPLES } from '../domain/samples';
 import { exportFile, importFile, type Slots } from '../domain/storage';
 import type { Book } from '../domain/types';
 import { SaveSlots } from './SaveSlots';
+import { useBackdropClose } from './useBackdropClose';
 
 interface Props {
   book: Book;
@@ -26,6 +27,7 @@ const stamp = (d: Date) => {
 /** Header menu for whole-book operations: save slots, export, import, samples and reset. */
 export function DataMenu({ book, onLoad, slots, onSlots }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ section: Section; text: string } | null>(null);
   const say = (section: Section) => (text: string) => setMessage({ section, text });
@@ -78,7 +80,7 @@ export function DataMenu({ book, onLoad, slots, onSlots }: Props) {
       <dialog
         ref={dialogRef}
         className="data-dialog"
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        {...backdrop}
       >
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>
           ×

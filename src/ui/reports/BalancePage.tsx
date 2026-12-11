@@ -13,6 +13,7 @@ import { hasEntries, sideTotal, summarize, type Summary } from '../../domain/led
 import type { Book } from '../../domain/types';
 import { Badge } from '../Badge';
 import { yen } from '../format';
+import { useBackdropClose } from '../useBackdropClose';
 
 function BlockContent({ cat, summary }: { cat: CategoryKey; summary: Summary }) {
   const c = CATEGORY[cat];
@@ -48,6 +49,7 @@ export function BalancePage({ book }: { book: Book }) {
 
   const [zoomed, setZoomed] = useState<CategoryKey | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose();
   useEffect(() => {
     const dialog = dialogRef.current;
     if (zoomed && dialog && !dialog.open) dialog.showModal();
@@ -111,7 +113,7 @@ export function BalancePage({ book }: { book: Book }) {
         ref={dialogRef}
         className="block-dialog"
         onClose={() => setZoomed(null)}
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        {...backdrop}
       >
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>
           ×
