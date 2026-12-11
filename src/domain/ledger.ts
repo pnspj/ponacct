@@ -4,6 +4,12 @@
 import { BOX_COLUMNS, effect, type CategoryKey, type Side } from './categories';
 import type { Account, AccountId, Book, JournalEntry, JournalId } from './types';
 
+/** Categories an opening balance may use, by the side it lands on (B/S only). */
+export const OPENING_CATEGORIES: Record<Side, readonly CategoryKey[]> = {
+  debit: ['asset'],
+  credit: ['liability', 'equity'],
+};
+
 /** One side of a journal entry, as it lands in an account. */
 export interface Posting {
   readonly journalId: JournalId;
@@ -35,6 +41,8 @@ export const accountMap = (book: Book): ReadonlyMap<string, Account> =>
 export function balances(book: Book): Map<AccountId, number> {
   const byId = accountMap(book);
   const result = new Map(book.accounts.map((a) => [a.id, 0]));
+  // Opening amounts are already home-side positive.
+  for (const o of book.opening) if (result.has(o.accountId)) result.set(o.accountId, result.get(o.accountId)! + o.amount);
   for (const p of postings(book)) {
     const account = byId.get(p.accountId);
     if (!account) continue;
@@ -67,4 +75,8 @@ export const sideTotal = (summary: Summary, side: Side): number =>
   BOX_COLUMNS[side].reduce((s, c) => s + summary[c].total, 0);
 
 export const isAccountUsed = (book: Book, id: AccountId): boolean =>
+  book.opening.some((o) => o.accountId === id) ||
   book.journals.some((j) => j.debits.some((l) => l.accountId === id) || j.credits.some((l) => l.accountId === id));
+
+/** Anything to report: a journal entry or an opening balance. */
+export const hasEntries = (book: Book): boolean => book.journals.length > 0 || book.opening.length > 0;

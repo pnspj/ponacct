@@ -327,6 +327,7 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .report-table .center { text-align: center; }
 .report-table .strong { font-weight: 700; }
 .report-table .no, .report-table .dir { color: var(--muted); text-align: center; width: 3em; }
+.ledger-opening { color: var(--muted); font-size: 13px; }
 .report-table .desc { color: var(--muted); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 勘定式 statements */
@@ -344,6 +345,15 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .st-line .num { font-variant-numeric: tabular-nums; }
 .st-line .num.neg { color: var(--danger); }
 .st-net { padding: 8px 10px; }
+
+/* ---------- Opening balance dialog ---------- */
+/* As tall as the accounts dialog from the start, so the picker list opening below the form has room. */
+.opening-dialog { width: min(760px, 94vw); height: 88vh; max-height: 88vh; border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }
+.opening-dialog::backdrop { background: var(--backdrop); }
+.opening-dialog h2 { margin-top: 0; }
+.opening-lead { color: var(--muted); font-size: 12px; margin: -4px 0 12px; }
+.opening-add { grid-column: 1 / -1; justify-self: start; font-size: 12px; }
+.opening-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 
 /* ---------- Data dialog ---------- */
 .data-dialog { width: min(560px, 92vw); border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }

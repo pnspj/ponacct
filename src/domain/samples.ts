@@ -28,6 +28,7 @@ const fromLines = (lines: readonly Line[]): Book => {
   const side = (s: Side) => s.map(([name, amount]) => ({ accountId: id(name), amount }));
   return {
     accounts: preset.accounts,
+    opening: [],
     journals: lines.map((line) => {
       const { debits, credits, description } = Array.isArray(line)
         ? { debits: [[line[0], line[2]]] as Side, credits: [[line[1], line[2]]] as Side, description: line[3] }

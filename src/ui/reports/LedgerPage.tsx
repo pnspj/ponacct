@@ -45,7 +45,9 @@ export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props
 
   // The counter account sits on the opposite side of the same journal entry.
   const counterCell = ({ counter, side }: LedgerRow) =>
-    counter === 'various' ? (
+    counter === 'opening' ? (
+      <span className="ledger-opening" title="開始残高から繰り越した残高">前期繰越</span>
+    ) : counter === 'various' ? (
       <span className="badge badge--plug" title="相手科目が複数あることを表します（勘定科目ではありません）">諸口</span>
     ) : (
       <AccountLink
@@ -125,7 +127,7 @@ export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props
         </table>
       )}
       <p className="report-note">
-        No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。反対側に科目が複数あるときは「諸口」と表示します。
+        No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。反対側に科目が複数あるときは「諸口」と表示します。開始残高は「前期繰越」として先頭に記入します。
       </p>
     </>
   );

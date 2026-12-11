@@ -9,7 +9,7 @@ import {
   STATEMENT_LABEL,
   type CategoryKey,
 } from '../../domain/categories';
-import { sideTotal, summarize, type Summary } from '../../domain/ledger';
+import { hasEntries, sideTotal, summarize, type Summary } from '../../domain/ledger';
 import type { Book } from '../../domain/types';
 import { Badge } from '../Badge';
 import { yen } from '../format';
@@ -42,9 +42,9 @@ export function BalancePage({ book }: { book: Book }) {
   const summary = useMemo(() => summarize(book), [book]);
   const totals = { debit: sideTotal(summary, 'debit'), credit: sideTotal(summary, 'credit') };
   const grand = Math.max(totals.debit, totals.credit);
-  // Before the first entry every block is shown as a map of the five elements;
+  // Before the first entry (or opening balance) every block is shown as a map of the five elements;
   // afterwards only blocks that actually hold balances remain.
-  const visible = (cat: CategoryKey) => book.journals.length === 0 || summary[cat].items.length > 0;
+  const visible = (cat: CategoryKey) => !hasEntries(book) || summary[cat].items.length > 0;
 
   const [zoomed, setZoomed] = useState<CategoryKey | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);

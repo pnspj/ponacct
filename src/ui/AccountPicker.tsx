@@ -17,6 +17,8 @@ interface Props {
   onAdd?: (category: CategoryKey, name: string) => AccountId;
   /** Accounts to draw faded, with the returned text as a tooltip (e.g. 仕訳なし). */
   dimmed?: (account: Account) => string | null;
+  /** Offer only these categories (default: all five). */
+  categories?: readonly CategoryKey[];
 }
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -30,7 +32,7 @@ const addCategory = (k: ItemKey): CategoryKey | null => (k.startsWith('add:') ? 
  * A select replacement whose trigger and options are badges. Options flow in rows per category
  * (collapsible), arrow keys move in two dimensions, and the popup spans the nearest `.picker-host`.
  */
-export function AccountPicker({ accounts, value, onChange, label, side, onAdd, dimmed }: Props) {
+export function AccountPicker({ accounts, value, onChange, label, side, onAdd, dimmed, categories }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<ItemKey | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<CategoryKey>>(new Set());
@@ -47,7 +49,10 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
   };
 
   const selected = accounts.find((a) => a.id === value) ?? null;
-  const groups = CATEGORIES.map((c) => ({ category: c, rows: accountsIn(accounts, c.key) }));
+  const groups = CATEGORIES.filter((c) => !categories || categories.includes(c.key)).map((c) => ({
+    category: c,
+    rows: accountsIn(accounts, c.key),
+  }));
   const visible: ItemKey[] = groups.flatMap((g) =>
     collapsed.has(g.category.key) ? [] : [...g.rows.map((a) => a.id), ...(onAdd ? [addKey(g.category.key)] : [])],
   );

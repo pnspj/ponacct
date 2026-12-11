@@ -5,6 +5,7 @@ import type { Book } from './domain/types';
 import { AccountsDialog } from './ui/AccountsDialog';
 import { DataMenu } from './ui/DataMenu';
 import { DisplayDialog } from './ui/DisplayDialog';
+import { OpeningDialog } from './ui/OpeningDialog';
 import { applyTheme, buildTheme, loadPrefs, resolveDark, savePrefs, systemPrefersDark, type Prefs } from './theme/theme';
 import { JournalPanel } from './ui/JournalPanel';
 import { ResultView } from './ui/ResultView';
@@ -64,6 +65,7 @@ export function App() {
         <div className="header-actions">
           <DisplayDialog prefs={prefs} dark={dark} onChange={setPrefs} />
           <AccountsDialog book={book} dispatch={dispatch} />
+          <OpeningDialog book={book} dispatch={dispatch} />
           <DataMenu book={book} onLoad={(next) => dispatch({ type: 'app/load', book: next })} />
         </div>
       </header>

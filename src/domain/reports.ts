@@ -1,9 +1,9 @@
 // The books, in the order they are made: journal → general ledger → trial
 // balance → income statement → balance sheet. Each is a fold over postings.
 
-import { CATEGORIES, type CategoryKey, type Side } from './categories';
+import { CATEGORIES, CATEGORY, OPPOSITE, type CategoryKey, type Side } from './categories';
 import { accountMap, accountsIn, postingsOf, summarize, type CategorySummary } from './ledger';
-import type { Account, AccountId, Book, JournalId } from './types';
+import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalId } from './types';
 
 /** Journal numbers are 1-based positions in entry order; they stand in for dates. */
 export const journalNumbers = (book: Book): ReadonlyMap<JournalId, number> =>
@@ -16,12 +16,16 @@ const sideOf = (debitMinusCredit: number): Side | null =>
 // ---------- General ledger ----------
 
 export interface LedgerRow {
-  readonly no: number;
-  readonly journalId: JournalId;
+  /** Journal number; null for the opening row. */
+  readonly no: number | null;
+  readonly journalId: JournalId | null;
   /** Which side of this account the amount was posted to. */
   readonly side: Side;
-  /** The account on the opposite side of the entry, or 'various' (諸口) when there are several. */
-  readonly counter: Account | 'various';
+  /**
+   * The account on the opposite side of the entry, 'various' (諸口) when there are several,
+   * or 'opening' (前期繰越) for the balance carried over.
+   */
+  readonly counter: Account | 'various' | 'opening';
   readonly description: string;
   readonly amount: number;
   /** Running balance, debit-positive. */
@@ -45,6 +49,17 @@ export function generalLedger(book: Book, accountId: AccountId): Ledger | null {
   let balance = 0;
   let debitTotal = 0;
   let creditTotal = 0;
+  const opening = book.opening.find((o) => o.accountId === accountId);
+  if (opening) {
+    // Home-side positive; a negative opening (contra account, deficit) sits on the other side.
+    const home = CATEGORY[account.category].home;
+    const side = opening.amount > 0 ? home : OPPOSITE[home];
+    const amount = Math.abs(opening.amount);
+    if (side === 'debit') debitTotal += amount;
+    else creditTotal += amount;
+    balance = debitTotal - creditTotal;
+    rows.push({ no: null, journalId: null, side, counter: 'opening', description: '', amount, balance });
+  }
   book.journals.forEach((j, i) => {
     for (const p of postingsOf(j)) {
       if (p.accountId !== accountId) continue;
@@ -60,9 +75,9 @@ export function generalLedger(book: Book, accountId: AccountId): Ledger | null {
   return { account, rows, debitTotal, creditTotal, balance };
 }
 
-/** Accounts that appear in at least one journal, in display order. */
+/** Accounts that appear in at least one journal or opening balance, in display order. */
 export function usedAccounts(book: Book): Account[] {
-  const used = new Set<string>(book.journals.flatMap(postingsOf).map((p) => p.accountId));
+  const used = new Set<string>([...book.opening.map((o) => o.accountId), ...book.journals.flatMap(postingsOf).map((p) => p.accountId)]);
   return CATEGORIES.flatMap((c) => accountsIn(book.accounts, c.key)).filter((a) => used.has(a.id));
 }
 
@@ -126,8 +141,11 @@ export interface IncomeStatement {
 export interface BalanceSheet {
   readonly asset: Section;
   readonly liability: Section;
+  /** Equity with net income merged into 繰越利益剰余金 (RETAINED_EARNINGS_ID). */
   readonly equity: Section;
-  /** Carried over from the income statement into equity. */
+  /** 繰越利益剰余金 as the ledger has it (opening balance plus entries), before net income. */
+  readonly retainedLedger: number;
+  /** Carried over from the income statement into 繰越利益剰余金. */
   readonly netIncome: number;
   readonly debitTotal: number;
   readonly creditTotal: number;
@@ -146,15 +164,25 @@ export function incomeStatement(book: Book): IncomeStatement {
 }
 
 export function balanceSheet(book: Book): BalanceSheet {
-  const { asset, liability, equity, revenue, expense } = sectionsOf(book);
+  const { asset, liability, equity: ledgerEquity, revenue, expense } = sectionsOf(book);
   const netIncome = revenue.total - expense.total;
+  const retained = book.accounts.find((a) => a.id === RETAINED_EARNINGS_ID);
+  const retainedLedger = ledgerEquity.items.find((i) => i.account.id === RETAINED_EARNINGS_ID)?.value ?? 0;
+  const items = retained
+    ? accountsIn(book.accounts, 'equity')
+        .map((account) => ({ account, value: ledgerEquity.items.find((i) => i.account.id === account.id)?.value ?? 0 }))
+        .map((i) => (i.account.id === RETAINED_EARNINGS_ID ? { ...i, value: i.value + netIncome } : i))
+        .filter((i) => i.value !== 0)
+    : ledgerEquity.items;
+  const equity: Section = { category: 'equity', items, total: ledgerEquity.total + netIncome };
   return {
     asset,
     liability,
     equity,
+    retainedLedger,
     netIncome,
     debitTotal: asset.total,
-    creditTotal: liability.total + equity.total + netIncome,
+    creditTotal: liability.total + equity.total,
   };
 }
 

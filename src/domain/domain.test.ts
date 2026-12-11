@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bookReducer, ENTRY_ERROR, parseDraft, presetBook, type BookAction, type JournalDraft } from './book';
+import { bookReducer, ENTRY_ERROR, OPENING_ERROR, parseDraft, parseOpening, presetBook, type BookAction, type JournalDraft } from './book';
 import { accountsIn, balances, sideTotal, summarize } from './ledger';
 import { generalLedger, balanceSheet, incomeStatement, trialBalance, usedAccounts } from './reports';
 import { SAMPLES } from './samples';
 import { DEFAULT_VIEW, exportBook, importBook, loadSaved, parseSaved, serialize } from './storage';
-import type { Account, AccountId, Book, JournalEntry, JournalId } from './types';
+import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId } from './types';
 
 const idOf = (book: Book, name: string): AccountId => {
   const a = book.accounts.find((x) => x.name === name);
@@ -29,6 +29,8 @@ const compound = (book: Book, debits: [string, number][], credits: [string, numb
 });
 
 const apply = (book: Book, ...actions: BookAction[]) => actions.reduce(bookReducer, book);
+
+const counterName = (c: Account | 'various' | 'opening') => (c === 'various' ? '諸口' : c === 'opening' ? '前期繰越' : c.name);
 
 const sample = (): Book => {
   const b = presetBook();
@@ -153,6 +155,79 @@ describe('parseDraft', () => {
   });
 });
 
+describe('opening balances', () => {
+  const b = presetBook();
+  const row = (name: string, amount: string) => ({ accountId: name ? idOf(b, name) : '', amount });
+  const blank = row('', '');
+
+  it('parses balanced lines, allowing negatives and skipping blank rows', () => {
+    const r = parseOpening(b, {
+      debits: [row('現金', '60000'), row('備品', '50000'), blank],
+      credits: [row('資本金', '100000'), row('繰越利益剰余金', '10000'), blank],
+    });
+    expect(r).toEqual({
+      ok: true,
+      lines: [
+        { accountId: 'acc_1', amount: 60000 },
+        { accountId: 'acc_6', amount: 50000 },
+        { accountId: 'acc_12', amount: 100000 },
+        { accountId: 'acc_13', amount: 10000 },
+      ],
+    });
+    expect(parseOpening(b, { debits: [row('現金', '100'), row('備品', '-20')], credits: [row('資本金', '80')] }).ok).toBe(true);
+    expect(parseOpening(b, { debits: [blank], credits: [blank] })).toEqual({ ok: true, lines: [] });
+  });
+
+  it('rejects wrong sides, bad amounts, duplicates and unequal totals', () => {
+    const err = (debits: ReturnType<typeof row>[], credits: ReturnType<typeof row>[]) => {
+      const r = parseOpening(b, { debits, credits });
+      return r.ok ? null : r.error;
+    };
+    expect(err([row('資本金', '100')], [row('現金', '100')])).toBe(OPENING_ERROR.account);
+    expect(err([row('現金', '100')], [row('売上', '100')])).toBe(OPENING_ERROR.account);
+    expect(err([row('', '100')], [row('資本金', '100')])).toBe(OPENING_ERROR.account);
+    expect(err([row('現金', '0')], [row('資本金', '0')])).toBe(OPENING_ERROR.amount);
+    expect(err([row('現金', '1.5')], [row('資本金', '1.5')])).toBe(OPENING_ERROR.amount);
+    expect(err([row('現金', '50'), row('現金', '50')], [row('資本金', '100')])).toBe(OPENING_ERROR.duplicate);
+    expect(err([row('現金', '100')], [row('資本金', '90')])).toBe(OPENING_ERROR.unbalanced);
+  });
+
+  it('adds to balances and opens the ledger with 前期繰越 on the side its sign gives', () => {
+    const withOpening = bookReducer(sample(), {
+      type: 'opening/set',
+      lines: [
+        { accountId: idOf(b, '現金'), amount: 3000 },
+        { accountId: idOf(b, '備品'), amount: -1000 },
+        { accountId: idOf(b, '繰越利益剰余金'), amount: 2000 },
+      ],
+    });
+    expect(balances(withOpening).get(idOf(b, '現金'))).toBe(17000);
+    const cash = generalLedger(withOpening, idOf(b, '現金'))!;
+    expect(cash.rows.map((r) => [r.no, r.side, counterName(r.counter), r.amount, r.balance])).toEqual([
+      [null, 'debit', '前期繰越', 3000, 3000],
+      [1, 'debit', '資本金', 10000, 13000],
+      [2, 'debit', '買掛金', 5000, 18000],
+      [3, 'credit', '旅費交通費', 1000, 17000],
+    ]);
+    expect(generalLedger(withOpening, idOf(b, '備品'))!.rows.map((r) => [r.side, r.amount])).toEqual([['credit', 1000]]);
+    expect(usedAccounts(withOpening).map((a) => a.name)).toContain('備品');
+    const t = trialBalance(withOpening);
+    expect([t.debitTotal, t.creditTotal]).toEqual([19000, 19000]);
+    // Opening 2,000 plus a net loss of 1,000 on one 繰越利益剰余金 line; assets are 現金 17,000 less 備品 1,000.
+    const bs = balanceSheet(withOpening);
+    expect(bs.equity.items.map((i) => [i.account.name, i.value])).toEqual([['資本金', 10000], ['繰越利益剰余金', 1000]]);
+    expect([bs.retainedLedger, bs.netIncome, bs.equity.total]).toEqual([2000, -1000, 11000]);
+    expect([bs.debitTotal, bs.creditTotal]).toEqual([16000, 16000]);
+  });
+
+  it('locks 繰越利益剰余金 and accounts used in the opening balance', () => {
+    const withOpening = bookReducer(b, { type: 'opening/set', lines: [{ accountId: idOf(b, '備品'), amount: 1 }, { accountId: idOf(b, '資本金'), amount: 1 }] });
+    expect(bookReducer(withOpening, { type: 'account/delete', id: idOf(b, '備品') })).toBe(withOpening);
+    expect(bookReducer(b, { type: 'account/delete', id: RETAINED_EARNINGS_ID })).toBe(b);
+    expect(bookReducer(b, { type: 'account/rename', id: RETAINED_EARNINGS_ID, name: '利益' })).toBe(b);
+  });
+});
+
 describe('storage', () => {
   // Exactly what v0.1 (vanilla JS) wrote to localStorage.
   const v01 = {
@@ -167,7 +242,9 @@ describe('storage', () => {
 
   it('reads data saved by v0.1 and writes it back with journals in the line form', () => {
     const saved = parseSaved(v01);
-    expect(saved?.book.accounts.map((a) => a.name)).toEqual(['キャッシュ', '資本金', '建物']);
+    // 繰越利益剰余金 had been deleted in this data, so it comes back at the end of equity.
+    expect(saved?.book.accounts.map((a) => a.name)).toEqual(['キャッシュ', '資本金', '建物', '繰越利益剰余金']);
+    const retained = { id: 'acc_13', name: '繰越利益剰余金', category: 'equity', order: 2 };
     expect(saved?.view).toEqual(DEFAULT_VIEW);
     const v06Journal = {
       id: 'jrn_27',
@@ -175,7 +252,7 @@ describe('storage', () => {
       credits: [{ accountId: 'acc_12', amount: 10000 }],
       description: '元入れ',
     };
-    expect(JSON.parse(serialize(saved!))).toEqual({ accounts: v01.accounts, journals: [v06Journal], view: DEFAULT_VIEW });
+    expect(JSON.parse(serialize(saved!))).toEqual({ accounts: [...v01.accounts, retained], journals: [v06Journal], opening: [], view: DEFAULT_VIEW });
     expect(parseSaved(JSON.parse(serialize(saved!)))).toEqual(saved);
   });
 
@@ -214,9 +291,33 @@ describe('storage', () => {
         { id: 'j8', debits: [{ accountId: 'acc_1', amount: 3 }], credits: [{ accountId: 'acc_12', amount: 1 }, { accountId: 'acc_26', amount: 2 }] },
       ],
     });
-    expect(saved?.book.accounts).toHaveLength(3);
+    expect(saved?.book.accounts).toHaveLength(4);
     expect(saved?.book.journals.map((j) => j.id)).toEqual(['jrn_27', 'j4', 'j8']);
     expect(saved?.book.journals[1]?.description).toBe('');
+  });
+
+  it('puts 繰越利益剰余金 back under its fixed id and name', () => {
+    const renamed = parseSaved({ ...v01, accounts: [...v01.accounts, { id: 'acc_13', name: '利益', category: 'equity', order: 5 }] });
+    expect(renamed?.book.accounts.find((a) => a.id === RETAINED_EARNINGS_ID)).toMatchObject({ name: '繰越利益剰余金', order: 5 });
+    expect(renamed?.book.accounts).toHaveLength(4);
+    const misplaced = parseSaved({ ...v01, accounts: [...v01.accounts, { id: 'acc_13', name: '利益', category: 'asset', order: 3 }] });
+    expect(misplaced?.book.accounts.filter((a) => a.id === RETAINED_EARNINGS_ID)).toEqual([
+      { id: 'acc_13', name: '繰越利益剰余金', category: 'equity', order: 2 },
+    ]);
+  });
+
+  it('keeps a valid opening balance and drops an invalid one as a whole', () => {
+    const opening = [
+      { accountId: 'acc_1', amount: 1200 },
+      { accountId: 'acc_26', amount: -200 },
+      { accountId: 'acc_12', amount: 1000 },
+    ];
+    expect(parseSaved({ ...v01, opening })?.book.opening).toEqual(opening);
+    expect(parseSaved({ ...v01, opening: [...opening.slice(0, 2), { accountId: 'acc_12', amount: 999 }] })?.book.opening).toEqual([]);
+    expect(parseSaved({ ...v01, opening: [{ accountId: 'acc_1', amount: 5 }, { accountId: 'missing', amount: 5 }] })?.book.opening).toEqual([]);
+    expect(parseSaved({ ...v01, opening: 'x' })?.book.opening).toEqual([]);
+    const b = { ...sample(), opening: [{ accountId: 'acc_1' as AccountId, amount: 500 }, { accountId: RETAINED_EARNINGS_ID, amount: 500 }] };
+    expect(importBook(exportBook(b))).toEqual(b);
   });
 
   it('returns null for unreadable data', () => {
@@ -225,8 +326,6 @@ describe('storage', () => {
     expect(parseSaved({ accounts: 'x' })).toBeNull();
   });
 });
-
-const counterName = (c: Account | 'various') => (c === 'various' ? '諸口' : c.name);
 
 describe('reports', () => {
   // 現金/資本金 10,000, 現金/買掛金 5,000, 旅費交通費/現金 1,000, plus 売掛金/売上 3,000.

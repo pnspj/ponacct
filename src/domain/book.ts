@@ -1,12 +1,13 @@
 // All changes to a Book go through this reducer, so they stay pure and testable.
 
-import { CATEGORIES, type CategoryKey } from './categories';
-import { accountsIn, isAccountUsed, linesTotal } from './ledger';
-import type { Account, AccountId, Book, JournalEntry, JournalId, JournalLine } from './types';
+import { CATEGORIES, type CategoryKey, type Side } from './categories';
+import { accountsIn, isAccountUsed, linesTotal, OPENING_CATEGORIES } from './ledger';
+import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId, type JournalLine, type OpeningLine } from './types';
 
 const PRESET: Record<CategoryKey, readonly string[]> = {
   asset: ['現金', '普通預金', '売掛金', '商品', '前払費用', '備品'],
   liability: ['買掛金', '未払金', '借入金', '前受金', '預り金'],
+  // 繰越利益剰余金 must stay acc_13 (RETAINED_EARNINGS_ID).
   equity: ['資本金', '繰越利益剰余金'],
   revenue: ['売上', '受取利息', '受取手数料', '雑収入'],
   expense: ['仕入', '給料', '旅費交通費', '通信費', '消耗品費', '水道光熱費', '支払家賃', '支払利息'],
@@ -20,8 +21,12 @@ export function presetBook(): Book {
       PRESET[key].map((name, i) => ({ id: `acc_${++n}` as AccountId, name, category: key, order: i + 1 })),
     ),
     journals: [],
+    opening: [],
   };
 }
+
+/** Accounts the user may not rename or delete. */
+export const isLockedAccount = (id: AccountId): boolean => id === RETAINED_EARNINGS_ID;
 
 export type BookAction =
   | { type: 'journal/add'; entry: JournalEntry }
@@ -31,6 +36,7 @@ export type BookAction =
   | { type: 'account/rename'; id: AccountId; name: string }
   | { type: 'account/move'; id: AccountId; delta: -1 | 1 }
   | { type: 'account/delete'; id: AccountId }
+  | { type: 'opening/set'; lines: readonly OpeningLine[] }
   | { type: 'book/replace'; book: Book };
 
 const renumber = (accounts: readonly Account[], category: CategoryKey): Account[] => {
@@ -54,7 +60,7 @@ export function bookReducer(book: Book, action: BookAction): Book {
     }
     case 'account/rename': {
       const name = action.name.trim();
-      if (!name) return book;
+      if (!name || isLockedAccount(action.id)) return book;
       return { ...book, accounts: book.accounts.map((a) => (a.id === action.id ? { ...a, name } : a)) };
     }
     case 'account/move': {
@@ -68,9 +74,11 @@ export function bookReducer(book: Book, action: BookAction): Book {
     }
     case 'account/delete': {
       const target = book.accounts.find((a) => a.id === action.id);
-      if (!target || isAccountUsed(book, action.id)) return book;
+      if (!target || isLockedAccount(action.id) || isAccountUsed(book, action.id)) return book;
       return { ...book, accounts: renumber(book.accounts.filter((a) => a.id !== action.id), target.category) };
     }
+    case 'opening/set':
+      return { ...book, opening: action.lines };
     case 'book/replace':
       return action.book;
   }
@@ -124,4 +132,56 @@ export function parseDraft(book: Book, draft: JournalDraft): DraftResult {
   const credits = lines(draft.credits);
   const error = entryError(new Set(book.accounts.map((a) => a.id)), debits, credits);
   return error ? { ok: false, error } : { ok: true, fields: { debits, credits, description: draft.description.trim() } };
+}
+
+// ---------- Opening balances ----------
+
+/** Raw opening-balance input, one list per side (the side decides which categories are offered). */
+export interface OpeningDraft {
+  readonly debits: readonly DraftLine[];
+  readonly credits: readonly DraftLine[];
+}
+
+export const OPENING_ERROR = {
+  account: '科目を選択してください（借方は資産、貸方は負債・純資産）',
+  amount: '金額は0以外の整数で入力してください',
+  duplicate: '同じ科目は1回だけ指定できます',
+  unbalanced: '借方合計（資産）と貸方合計（負債・純資産）が一致しません',
+} as const;
+
+/** The side an opening line's category lands on, or null for a P/L account. */
+export const openingSide = (category: CategoryKey): Side | null =>
+  OPENING_CATEGORIES.debit.includes(category) ? 'debit' : OPENING_CATEGORIES.credit.includes(category) ? 'credit' : null;
+
+/** The rules opening balances obey, for form input and stored data alike. Null when they do. */
+export function openingError(accounts: ReadonlyMap<string, Account>, lines: readonly { accountId: string; amount: number }[]): string | null {
+  const sides = lines.map((l) => {
+    const a = accounts.get(l.accountId);
+    return a ? openingSide(a.category) : null;
+  });
+  if (sides.some((s) => s === null)) return OPENING_ERROR.account;
+  if (lines.some((l) => !Number.isInteger(l.amount) || l.amount === 0)) return OPENING_ERROR.amount;
+  if (new Set(lines.map((l) => l.accountId)).size !== lines.length) return OPENING_ERROR.duplicate;
+  const sum = (side: Side) => linesTotal(lines.filter((_, i) => sides[i] === side));
+  if (sum('debit') !== sum('credit')) return OPENING_ERROR.unbalanced;
+  return null;
+}
+
+export type OpeningResult = { ok: true; lines: OpeningLine[] } | { ok: false; error: string };
+
+/** Parse the opening-balance form. Each side only takes its own categories; blank rows are ignored. */
+export function parseOpening(book: Book, draft: OpeningDraft): OpeningResult {
+  const byId = new Map(book.accounts.map((a) => [a.id as string, a]));
+  const lines = (rows: readonly DraftLine[], side: Side): OpeningLine[] =>
+    rows
+      .filter((r) => r.accountId !== '' || r.amount.trim() !== '')
+      .map((r) => {
+        const a = byId.get(r.accountId);
+        // An account on the wrong side reads as unknown, so it fails the account rule.
+        const accountId = (a && openingSide(a.category) === side ? r.accountId : '') as AccountId;
+        return { accountId, amount: r.amount.trim() === '' ? NaN : Number(r.amount) };
+      });
+  const all = [...lines(draft.debits, 'debit'), ...lines(draft.credits, 'credit')];
+  const error = openingError(byId, all);
+  return error ? { ok: false, error } : { ok: true, lines: all };
 }

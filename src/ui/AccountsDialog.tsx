@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { BookAction } from '../domain/book';
+import { isLockedAccount, type BookAction } from '../domain/book';
 import { CATEGORIES, SIDE_LABEL, STATEMENT_LABEL, type CategoryKey } from '../domain/categories';
 import { accountsIn, isAccountUsed } from '../domain/ledger';
 import { newAccountId, type Account, type Book } from '../domain/types';
@@ -11,7 +11,10 @@ interface Props {
   dispatch: (action: BookAction) => void;
 }
 
+const LOCKED_HINT = '貸借対照表で当期純利益と合算するため、名前の変更・削除はできません';
+
 function NameInput({ account, dispatch }: { account: Account; dispatch: Props['dispatch'] }) {
+  const locked = isLockedAccount(account.id);
   // Commit on blur or Enter, like a native `change` event; a blank name reverts.
   const commit = (input: HTMLInputElement) => {
     if (input.value.trim() && input.value.trim() !== account.name) {
@@ -25,6 +28,8 @@ function NameInput({ account, dispatch }: { account: Account; dispatch: Props['d
       type="text"
       aria-label="科目名"
       defaultValue={account.name}
+      disabled={locked}
+      title={locked ? LOCKED_HINT : undefined}
       onBlur={(e) => commit(e.currentTarget)}
       onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget)}
     />
@@ -75,6 +80,7 @@ export function AccountsDialog({ book, dispatch }: Props) {
               <ol className="account-rows">
                 {rows.map((a, i) => {
                   const used = isAccountUsed(book, a.id);
+                  const locked = isLockedAccount(a.id);
                   return (
                     <li key={a.id} className="account-row">
                       <span className="ord">{a.order}</span>
@@ -85,8 +91,8 @@ export function AccountsDialog({ book, dispatch }: Props) {
                           onClick={() => dispatch({ type: 'account/move', id: a.id, delta: -1 })}>↑</button>
                         <button type="button" className="icon-btn" title="下へ" disabled={i === rows.length - 1}
                           onClick={() => dispatch({ type: 'account/move', id: a.id, delta: 1 })}>↓</button>
-                        <button type="button" className="icon-btn danger" disabled={used}
-                          title={used ? '仕訳で使用中のため削除できません' : '削除'}
+                        <button type="button" className="icon-btn danger" disabled={used || locked}
+                          title={locked ? LOCKED_HINT : used ? '仕訳・開始残高で使用中のため削除できません' : '削除'}
                           onClick={() => dispatch({ type: 'account/delete', id: a.id })}>削除</button>
                       </span>
                     </li>

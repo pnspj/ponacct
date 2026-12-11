@@ -9,6 +9,13 @@ export type JournalId = Brand<string, 'JournalId'>;
 export const newAccountId = (): AccountId => `acc_${crypto.randomUUID()}` as AccountId;
 export const newJournalId = (): JournalId => `jrn_${crypto.randomUUID()}` as JournalId;
 
+/**
+ * 繰越利益剰余金, fixed to its preset id. The balance sheet adds net income to it,
+ * so it cannot be renamed or deleted.
+ */
+export const RETAINED_EARNINGS_ID = 'acc_13' as AccountId;
+export const RETAINED_EARNINGS_NAME = '繰越利益剰余金';
+
 export interface Account {
   readonly id: AccountId;
   readonly name: string;
@@ -35,8 +42,19 @@ export interface JournalEntry {
   readonly description: string;
 }
 
+/**
+ * A balance carried over from the previous period (asset, liability or equity).
+ * The side follows the category: positive is the home side, negative the other (contra accounts, deficits).
+ */
+export interface OpeningLine {
+  readonly accountId: AccountId;
+  /** Non-zero integer (yen), home-side positive. */
+  readonly amount: number;
+}
+
 /** Everything the user enters: the source of truth for every report. */
 export interface Book {
   readonly accounts: readonly Account[];
   readonly journals: readonly JournalEntry[];
+  readonly opening: readonly OpeningLine[];
 }

@@ -2,9 +2,10 @@
 // file import later). Everything past `parseSaved` is trusted.
 
 import { z } from 'zod';
-import { entryError } from './book';
+import { entryError, openingError } from './book';
 import { CATEGORY_KEYS } from './categories';
-import type { Account, AccountId, Book, JournalEntry } from './types';
+import { accountsIn } from './ledger';
+import { RETAINED_EARNINGS_ID, RETAINED_EARNINGS_NAME, type Account, type AccountId, type Book, type JournalEntry, type OpeningLine } from './types';
 
 export const STORAGE_KEY = 'ponacct:v1';
 
@@ -78,6 +79,7 @@ const journalSchema = z.union([
 const savedSchema = z.object({
   accounts: z.array(z.unknown()),
   journals: z.array(z.unknown()),
+  opening: z.unknown().optional(),
   view: z.unknown().optional(),
 });
 
@@ -89,6 +91,17 @@ const viewSchema = z.object({
   ledgerStyle: z.enum(LEDGER_STYLES).catch(DEFAULT_VIEW.ledgerStyle),
 });
 
+const openingSchema = z.array(z.object({ accountId: z.string(), amount: z.number() }));
+
+/** 繰越利益剰余金 must exist under its fixed id and name: put it back if it was deleted or renamed (or edited in a file). */
+function withRetainedEarnings(accounts: Account[]): Account[] {
+  const found = accounts.find((a) => a.id === RETAINED_EARNINGS_ID);
+  if (found?.category === 'equity') return accounts.map((a) => (a === found ? { ...a, name: RETAINED_EARNINGS_NAME } : a));
+  const rest = accounts.filter((a) => a.id !== RETAINED_EARNINGS_ID);
+  const order = Math.max(0, ...accountsIn(rest, 'equity').map((a) => a.order)) + 1;
+  return [...rest, { id: RETAINED_EARNINGS_ID, name: RETAINED_EARNINGS_NAME, category: 'equity', order }];
+}
+
 /** Keep the items that parse; drop the rest individually instead of rejecting the whole file. */
 const keepValid = <T>(schema: z.ZodType<T>, items: readonly unknown[]): T[] =>
   items.flatMap((item) => {
@@ -99,14 +112,18 @@ const keepValid = <T>(schema: z.ZodType<T>, items: readonly unknown[]): T[] =>
 export function parseSaved(raw: unknown): Saved | null {
   const top = savedSchema.safeParse(raw);
   if (!top.success) return null;
-  const accounts: Account[] = keepValid(accountSchema, top.data.accounts).map(
-    ({ id, name, category, order }) => ({ id: id as AccountId, name, category, order }),
+  const accounts: Account[] = withRetainedEarnings(
+    keepValid(accountSchema, top.data.accounts).map(({ id, name, category, order }) => ({ id: id as AccountId, name, category, order })),
   );
   const ids = new Set<string>(accounts.map((a) => a.id));
   const journals: JournalEntry[] = keepValid(journalSchema, top.data.journals)
     .filter((j) => entryError(ids, j.debits, j.credits) === null)
     // Checked just above: every account id is known, so the brands hold.
     .map((j) => j as unknown as JournalEntry);
+  // All or nothing: dropping single lines would leave the opening balance unbalanced.
+  const o = openingSchema.safeParse(top.data.opening);
+  const opening: OpeningLine[] =
+    o.success && openingError(new Map(accounts.map((a) => [a.id, a])), o.data) === null ? (o.data as OpeningLine[]) : [];
   const v = viewSchema.safeParse(top.data.view);
   const view: View = v.success
     ? {
@@ -114,18 +131,18 @@ export function parseSaved(raw: unknown): Saved | null {
         ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null,
       }
     : DEFAULT_VIEW;
-  return { book: { accounts, journals }, view };
+  return { book: { accounts, journals, opening }, view };
 }
 
-/** v0.1 layout ({ accounts, journals } at the top level) plus `view`. v0.1's `tab` is read and ignored; journals are written in the v0.6 line form. */
+/** v0.1 layout ({ accounts, journals } at the top level) plus `opening` and `view`. v0.1's `tab` is read and ignored; journals are written in the v0.6 line form. */
 export const serialize = ({ book, view }: Saved): string =>
-  JSON.stringify({ accounts: book.accounts, journals: book.journals, view });
+  JSON.stringify({ accounts: book.accounts, journals: book.journals, opening: book.opening, view });
 
 /** Export file: the book alone, in the same layout, so it reads back through the same checks. */
 export const exportBook = (book: Book): string =>
-  JSON.stringify({ app: 'ponacct', accounts: book.accounts, journals: book.journals }, null, 2);
+  JSON.stringify({ app: 'ponacct', accounts: book.accounts, journals: book.journals, opening: book.opening }, null, 2);
 
-/** Parse an export file. Null when it is not JSON or has no accounts/journals arrays. */
+/** Parse an export file. Null when it is not JSON or has no accounts/journals arrays; files without `opening` have none. */
 export function importBook(text: string): Book | null {
   try {
     return parseSaved(JSON.parse(text))?.book ?? null;

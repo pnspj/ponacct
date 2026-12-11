@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from 'react';
 import { CATEGORY, OPPOSITE, SIDE_LABEL } from '../../domain/categories';
 import { balanceSheet, incomeStatement, type Section } from '../../domain/reports';
 import type { PageKey } from '../../domain/storage';
-import type { AccountId, Book } from '../../domain/types';
+import { hasEntries } from '../../domain/ledger';
+import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book } from '../../domain/types';
 import { Badge } from '../Badge';
 import { yen } from '../format';
 import { AccountLink } from './AccountLink';
@@ -21,11 +22,10 @@ const Line = ({ badge, value }: { badge: ReactNode; value: number }) => (
   </li>
 );
 
-/** A category block: heading with its subtotal, then its accounts. `extra` lines join the subtotal. */
-function SectionBlock({ section, extra, subtotal, onAccount }: {
+/** A category block: heading with its subtotal, then its accounts. `badgeOf` may replace an account's badge. */
+function SectionBlock({ section, badgeOf, onAccount }: {
   section: Section;
-  extra?: ReactNode;
-  subtotal?: number;
+  badgeOf?: (account: Account, value: number) => ReactNode | null;
   onAccount: Props['onAccount'];
 }) {
   const c = CATEGORY[section.category];
@@ -33,7 +33,7 @@ function SectionBlock({ section, extra, subtotal, onAccount }: {
     <div className={`st-section cat-${section.category}`}>
       <div className="st-head">
         <Badge name={c.label} category={section.category} />
-        <span className="st-subtotal">{yen(subtotal ?? section.total)}</span>
+        <span className="st-subtotal">{yen(section.total)}</span>
       </div>
       <ul className="st-lines">
         {section.items.map(({ account, value }) => (
@@ -41,7 +41,7 @@ function SectionBlock({ section, extra, subtotal, onAccount }: {
             key={account.id}
             value={value}
             badge={
-              <AccountLink
+              badgeOf?.(account, value) ?? <AccountLink
                 name={account.name}
                 category={account.category}
                 side={value < 0 ? OPPOSITE[c.home] : c.home}
@@ -51,7 +51,6 @@ function SectionBlock({ section, extra, subtotal, onAccount }: {
             }
           />
         ))}
-        {extra}
       </ul>
     </div>
   );
@@ -104,27 +103,19 @@ const NetIncomePlug = ({ netIncome, onPage }: { netIncome: number; onPage: Props
 );
 
 /**
- * On the balance sheet it becomes part of equity: a profit increases it (normal badge),
- * a loss decreases it (inverted badge, negative amount) — the same rule as any equity account.
+ * On the balance sheet net income joins 繰越利益剰余金: a profit increases it, a loss decreases it,
+ * and the merged amount follows the rule of any equity account (inverted and negative below zero).
  */
-const NetIncomeEquity = ({ netIncome, onPage }: { netIncome: number; onPage: Props['onPage'] }) => (
-  <Line
-    value={netIncome}
-    badge={
-      <AccountLink
-        name="繰越利益剰余金"
-        category="equity"
-        side={netIncome >= 0 ? 'credit' : 'debit'}
-        hint={`損益計算書の${netLabel(netIncome)}を振り替え。クリックで損益計算書へ`}
-        onOpen={() => onPage('pl')}
-      />
-    }
-  />
-);
+const retainedHint = (ledger: number, netIncome: number) => {
+  if (netIncome === 0) return `元帳の残高 ${yen(ledger)}。クリックで元帳へ`;
+  const net = `${netLabel(netIncome)} ${yen(Math.abs(netIncome))}`;
+  const sum = ledger === 0 ? (netIncome > 0 ? net : `− ${net}`) : `元帳の残高 ${yen(ledger)} ${netIncome > 0 ? '＋' : '−'} ${net}`;
+  return `${sum}。クリックで損益計算書へ`;
+};
 
 export function IncomeStatementPage({ book, onAccount, onPage }: Props) {
   const pl = useMemo(() => incomeStatement(book), [book]);
-  if (book.journals.length === 0) return <p className="empty">まだ仕訳がありません</p>;
+  if (!hasEntries(book)) return <p className="empty">まだ仕訳がありません</p>;
   const profit = pl.netIncome >= 0;
   const net = <NetIncomePlug netIncome={pl.netIncome} onPage={onPage} />;
 
@@ -156,8 +147,7 @@ export function IncomeStatementPage({ book, onAccount, onPage }: Props) {
 
 export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
   const bs = useMemo(() => balanceSheet(book), [book]);
-  if (book.journals.length === 0) return <p className="empty">まだ仕訳がありません</p>;
-  const showEquity = bs.equity.items.length > 0 || bs.netIncome !== 0;
+  if (!hasEntries(book)) return <p className="empty">まだ仕訳がありません</p>;
 
   return (
     <>
@@ -168,12 +158,21 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
         credit={
           <>
             {bs.liability.items.length > 0 && <SectionBlock section={bs.liability} onAccount={onAccount} />}
-            {showEquity && (
+            {bs.equity.items.length > 0 && (
               <SectionBlock
                 section={bs.equity}
-                subtotal={bs.equity.total + bs.netIncome}
                 onAccount={onAccount}
-                extra={bs.netIncome !== 0 && <NetIncomeEquity netIncome={bs.netIncome} onPage={onPage} />}
+                badgeOf={(account, value) =>
+                  account.id === RETAINED_EARNINGS_ID ? (
+                    <AccountLink
+                      name={account.name}
+                      category="equity"
+                      side={value >= 0 ? 'credit' : 'debit'}
+                      hint={retainedHint(bs.retainedLedger, bs.netIncome)}
+                      onOpen={() => (bs.netIncome !== 0 ? onPage('pl') : onAccount(account.id))}
+                    />
+                  ) : null
+                }
               />
             )}
           </>
@@ -181,7 +180,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok={bs.debitTotal === bs.creditTotal} text="資産 ＝ 負債 ＋ 純資産" />
       <p className="report-note">
-        損益計算書で求めた当期純利益は、純資産の繰越利益剰余金に振り替えられます（純損失なら減るので、枠だけの表示・マイナスになります）。これで資産と、負債＋純資産が一致します。
+        損益計算書で求めた当期純利益は、純資産の繰越利益剰余金に振り替えられ、開始残高などの元帳の残高と合算されます（純損失なら減り、マイナスになれば枠だけの表示になります）。これで資産と、負債＋純資産が一致します。
       </p>
     </>
   );

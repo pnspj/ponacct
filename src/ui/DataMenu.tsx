@@ -9,7 +9,7 @@ interface Props {
   onLoad: (book: Book) => void;
 }
 
-const REPLACE_WARNING = '今の仕訳と勘定科目はすべて置き換わります。よろしいですか？';
+const REPLACE_WARNING = '今の仕訳・勘定科目・開始残高はすべて置き換わります。よろしいですか？';
 
 const stamp = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0');
