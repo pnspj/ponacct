@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { bookReducer, presetBook, type BookAction } from './domain/book';
 import { DEFAULT_VIEW, loadSaved, save, type Saved, type View } from './domain/storage';
 import type { Book } from './domain/types';
@@ -6,7 +6,7 @@ import { AccountsDialog } from './ui/AccountsDialog';
 import { DataMenu } from './ui/DataMenu';
 import { DisplayDialog } from './ui/DisplayDialog';
 import { OpeningDialog } from './ui/OpeningDialog';
-import { applyTheme, buildTheme, loadPrefs, resolveDark, savePrefs, systemPrefersDark, type Prefs } from './theme/theme';
+import { useThemePrefs } from './ui/useThemePrefs';
 import { JournalPanel } from './ui/JournalPanel';
 import { ResultView } from './ui/ResultView';
 
@@ -42,18 +42,7 @@ export function App() {
 
   useEffect(() => save(localStorage, { book, view }), [book, view]);
 
-  const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs(localStorage));
-  const [systemDark, setSystemDark] = useState(systemPrefersDark);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => setSystemDark(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  const dark = prefs.brightness === 'system' ? systemDark : resolveDark(prefs.brightness);
-  const theme = useMemo(() => buildTheme(prefs, dark), [prefs, dark]);
-  useEffect(() => applyTheme(document.documentElement, theme), [theme]);
-  useEffect(() => savePrefs(localStorage, prefs), [prefs]);
+  const { prefs, setPrefs, dark } = useThemePrefs();
 
   return (
     <>
@@ -67,6 +56,7 @@ export function App() {
           <AccountsDialog book={book} dispatch={dispatch} />
           <OpeningDialog book={book} dispatch={dispatch} />
           <DataMenu book={book} onLoad={(next) => dispatch({ type: 'app/load', book: next })} />
+          <a className="icon-btn header-btn" href="#guide" target="_blank" rel="noopener">ガイド</a>
         </div>
       </header>
 

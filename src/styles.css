@@ -439,3 +439,33 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .theme-preview-label { font-size: 12px; font-weight: 600; color: var(--c-ink); }
 .theme-preview-check { margin: 8px 0 0; font-size: 12px; color: var(--ok); }
 .theme-preview-danger { color: var(--danger); margin-left: 10px; }
+
+/* ---------- Guide (#guide) ---------- */
+a.icon-btn { display: inline-block; font: inherit; text-decoration: none; }
+.logo-sub { font-size: 14px; font-weight: 600; color: var(--muted); }
+.guide { max-width: 860px; line-height: 1.8; }
+.guide h2 { font-size: 20px; margin: 0 0 12px; }
+.guide h3 { font-size: 15px; margin: 24px 0 8px; }
+.guide a { color: var(--ink); }
+.guide-lead { font-size: 15px; }
+.guide-toc { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; }
+.guide-toc ol { margin: 0; padding-left: 1.4em; }
+.guide-section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; margin-top: 20px; scroll-margin-top: 16px; }
+.guide-points { padding-left: 1.2em; }
+.guide-points li + li, .guide-steps li + li { margin-top: 6px; }
+.guide-steps { padding-left: 1.6em; }
+.guide-table-wrap { overflow-x: auto; }
+.guide-legend { margin: 8px 0 4px; }
+.guide-legend td { vertical-align: middle; }
+.guide-examples { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.guide-entry { display: grid; grid-template-columns: 7em 7em 6.5em minmax(0, 1fr); gap: 8px; align-items: center; justify-items: start; }
+.guide-entry .num { justify-self: end; }
+.guide-entry .num { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.guide-entry-desc { color: var(--muted); }
+.guide-entry-note { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.guide-tip { margin-top: 16px; padding: 10px 14px; border-left: 3px solid var(--line-strong); background: var(--bg); font-size: 13px; }
+.guide-footer { display: flex; gap: 20px; justify-content: center; margin: 28px 0 0; font-size: 13px; }
+@media (max-width: 600px) {
+  .guide-section { padding: 16px; }
+  .guide-entry { grid-template-columns: 1fr 1fr; }
+}

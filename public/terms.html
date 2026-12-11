@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>利用規約・制限事項｜ponacct</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <style>
+    /* Static page: plain light/dark colors, independent of the app's display settings. */
+    :root { --bg: #f8fafc; --surface: #fff; --ink: #1e293b; --muted: #64748b; --line: #e2e8f0; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f172a; --surface: #1e293b; --ink: #e2e8f0; --muted: #94a3b8; --line: #334155; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.8 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+    header { display: flex; align-items: center; gap: 8px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+    header a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-size: 20px; font-weight: 800; }
+    header span { font-size: 14px; font-weight: 600; color: var(--muted); }
+    main { max-width: 760px; margin: 0 auto; padding: 16px 20px 40px; }
+    section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 24px; margin-top: 16px; }
+    h1 { font-size: 20px; margin: 8px 0 0; }
+    h2 { font-size: 16px; margin: 0 0 6px; }
+    ul { margin: 0; padding-left: 1.2em; }
+    a { color: inherit; }
+    .updated { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="./"><img src="./favicon.svg" alt="" width="24" height="24">ponacct</a>
+    <span>利用規約・制限事項</span>
+  </header>
+  <main>
+    <h1>利用規約・制限事項</h1>
+    <p class="updated">最終更新：2026年12月11日</p>
+
+    <section>
+      <h2>学習用のアプリです</h2>
+      <ul>
+        <li>ponacct は、複式簿記のしくみを目で見て学ぶためのアプリです。</li>
+        <li>実務の帳簿付け、決算、税務申告などには使えません。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>内容の正確さ</h2>
+      <ul>
+        <li>アプリやガイドの内容は、簿記・会計の専門家による確認を受けていません。誤りが含まれている可能性があります。</li>
+        <li>試験対策などでは、公式の教材や問題集もあわせて確認してください。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>無保証・免責</h2>
+      <ul>
+        <li>ponacct は現状のまま提供され、動作や内容について一切の保証をしません。</li>
+        <li>ponacct の利用によって生じたいかなる損害（データの消失を含む）についても、作者は責任を負いません。</li>
+        <li>機能や内容は、予告なく変更・停止することがあります。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>データの扱い</h2>
+      <ul>
+        <li>入力した仕訳・勘定科目・開始残高・表示設定は、お使いのブラウザの中（localStorage）だけに保存されます。ponacct がこれらを外部に送信することはありません。</li>
+        <li>アカウント登録はなく、アクセス解析・広告・Cookie は使っていません。</li>
+        <li>ponacct は GitHub Pages で公開しています。ページを開いたときのアクセスの記録（IPアドレスなど）は、GitHub のプライバシーポリシーに従って GitHub が扱います。</li>
+        <li>データはブラウザやデバイスごとに別々で、ブラウザのサイトデータを消すと失われます。残しておきたいデータは、アプリの「データ」→「ファイルに保存」で控えを取ってください。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>扱わないもの</h2>
+      <ul>
+        <li>仕訳の日付、補助簿・補助科目、伝票、勘定科目コード</li>
+        <li>精算表、決算整理や締め切りの自動化（決算整理仕訳は、通常の仕訳として入力できます）</li>
+        <li>消費税などの税区分</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>ソースコード</h2>
+      <ul>
+        <li>ソースコードは <a href="https://github.com/pnspj/ponacct" target="_blank" rel="noopener">GitHub</a> で公開しています。</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
