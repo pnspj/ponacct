@@ -72,18 +72,22 @@ export function LedgerPage({ book, accountId, onAccount }: Props) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map(({ counter, ...r }) => (
               <tr key={`${r.journalId}-${r.side}`}>
                 <td className="no">{r.no}</td>
                 <td>
                   {/* The counter account sits on the opposite side of the same journal entry. */}
-                  <AccountLink
-                    name={r.counter.name}
-                    category={r.counter.category}
-                    side={OPPOSITE[r.side]}
-                    hint="クリックでこの科目の元帳へ"
-                    onOpen={() => onAccount(r.counter.id)}
-                  />
+                  {counter === 'various' ? (
+                    <span className="badge badge--plug" title="相手科目が複数あることを表します（勘定科目ではありません）">諸口</span>
+                  ) : (
+                    <AccountLink
+                      name={counter.name}
+                      category={counter.category}
+                      side={OPPOSITE[r.side]}
+                      hint="クリックでこの科目の元帳へ"
+                      onOpen={() => onAccount(counter.id)}
+                    />
+                  )}
                 </td>
                 <td className="desc" title={r.description}>{r.description}</td>
                 <td className="num">{r.side === 'debit' ? yen(r.amount) : ''}</td>
@@ -105,7 +109,7 @@ export function LedgerPage({ book, accountId, onAccount }: Props) {
         </table>
       )}
       <p className="report-note">
-        No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。
+        No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。反対側に科目が複数あるときは「諸口」と表示します。
       </p>
     </>
   );

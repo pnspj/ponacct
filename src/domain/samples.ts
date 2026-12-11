@@ -10,8 +10,13 @@ export interface Sample {
   readonly book: () => Book;
 }
 
-/** [debit account, credit account, amount, description], by preset account name. */
-type Line = readonly [string, string, number, string];
+/** [account, amount] by preset account name. */
+type Side = readonly (readonly [string, number])[];
+
+/** A single entry as [debit account, credit account, amount, description], or a compound one. */
+type Line =
+  | readonly [string, string, number, string]
+  | { readonly debits: Side; readonly credits: Side; readonly description: string };
 
 const fromLines = (lines: readonly Line[]): Book => {
   const preset = presetBook();
@@ -20,15 +25,15 @@ const fromLines = (lines: readonly Line[]): Book => {
     if (!a) throw new Error(`Unknown preset account: ${name}`);
     return a.id;
   };
+  const side = (s: Side) => s.map(([name, amount]) => ({ accountId: id(name), amount }));
   return {
     accounts: preset.accounts,
-    journals: lines.map(([debit, credit, amount, description]) => ({
-      id: newJournalId(),
-      debitAccountId: id(debit),
-      creditAccountId: id(credit),
-      amount,
-      description,
-    })),
+    journals: lines.map((line) => {
+      const { debits, credits, description } = Array.isArray(line)
+        ? { debits: [[line[0], line[2]]] as Side, credits: [[line[1], line[2]]] as Side, description: line[3] }
+        : (line as Exclude<Line, readonly unknown[]>);
+      return { id: newJournalId(), debits: side(debits), credits: side(credits), description };
+    }),
   };
 };
 
@@ -53,11 +58,37 @@ const SHOP_MONTH: readonly Line[] = [
   ['普通預金', '受取利息', 12, '預金利息'],
 ];
 
+const COMPOUND: readonly Line[] = [
+  ['普通預金', '資本金', 1_000_000, '開業資金を元入れ'],
+  ['普通預金', '借入金', 500_000, '銀行から借入'],
+  ['現金', '普通預金', 200_000, '預金から引き出し'],
+  { debits: [['仕入', 300_000]], credits: [['現金', 100_000], ['買掛金', 200_000]], description: '商品を仕入れ、一部を現金で支払い' },
+  { debits: [['備品', 250_000], ['消耗品費', 10_000]], credits: [['普通預金', 260_000]], description: '陳列棚と文房具をまとめて購入' },
+  { debits: [['売掛金', 300_000], ['現金', 150_000]], credits: [['売上', 450_000]], description: '商品を販売、一部は現金で受け取り' },
+  ['現金', '前受金', 50_000, '注文の手付金を受け取り'],
+  { debits: [['前受金', 50_000], ['売掛金', 100_000]], credits: [['売上', 150_000]], description: '注文の商品を引き渡し、手付金を充当' },
+  { debits: [['給料', 200_000]], credits: [['預り金', 20_000], ['普通預金', 180_000]], description: '源泉所得税を差し引いて給料を支払い' },
+  ['普通預金', '売掛金', 300_000, '売掛金の入金'],
+  ['買掛金', '普通預金', 200_000, '買掛金の支払い'],
+  {
+    debits: [['支払家賃', 80_000], ['水道光熱費', 15_000], ['通信費', 8_000]],
+    credits: [['普通預金', 103_000]],
+    description: '家賃・光熱費・通信費の引き落とし',
+  },
+  { debits: [['借入金', 100_000], ['支払利息', 2_000]], credits: [['普通預金', 102_000]], description: '借入金の一部を利息とともに返済' },
+];
+
 export const SAMPLES: readonly Sample[] = [
   {
     key: 'shop-month',
     label: '小売店の1か月',
     description: '開業・借入・仕入・販売・経費の支払いまで、18件の仕訳',
     book: () => fromLines(SHOP_MONTH),
+  },
+  {
+    key: 'compound',
+    label: '複合仕訳の練習',
+    description: '一部を現金で支払う仕入、源泉所得税の預り、利息付きの返済など、複合仕訳を含む13件',
+    book: () => fromLines(COMPOUND),
   },
 ];

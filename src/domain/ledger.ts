@@ -12,10 +12,16 @@ export interface Posting {
   readonly amount: number;
 }
 
-export const postingsOf = (j: JournalEntry): readonly [Posting, Posting] => [
-  { journalId: j.id, accountId: j.debitAccountId, side: 'debit', amount: j.amount },
-  { journalId: j.id, accountId: j.creditAccountId, side: 'credit', amount: j.amount },
+export const postingsOf = (j: JournalEntry): Posting[] => [
+  ...j.debits.map((l): Posting => ({ journalId: j.id, accountId: l.accountId, side: 'debit', amount: l.amount })),
+  ...j.credits.map((l): Posting => ({ journalId: j.id, accountId: l.accountId, side: 'credit', amount: l.amount })),
 ];
+
+/** More than one line on either side. */
+export const isCompound = (j: JournalEntry): boolean => j.debits.length > 1 || j.credits.length > 1;
+
+export const linesTotal = (lines: readonly { readonly amount: number }[]): number =>
+  lines.reduce((s, l) => s + l.amount, 0);
 
 export const postings = (book: Book): Posting[] => book.journals.flatMap(postingsOf);
 
@@ -61,4 +67,4 @@ export const sideTotal = (summary: Summary, side: Side): number =>
   BOX_COLUMNS[side].reduce((s, c) => s + summary[c].total, 0);
 
 export const isAccountUsed = (book: Book, id: AccountId): boolean =>
-  book.journals.some((j) => j.debitAccountId === id || j.creditAccountId === id);
+  book.journals.some((j) => j.debits.some((l) => l.accountId === id) || j.credits.some((l) => l.accountId === id));

@@ -2,8 +2,9 @@
 // file import later). Everything past `parseSaved` is trusted.
 
 import { z } from 'zod';
+import { entryError } from './book';
 import { CATEGORY_KEYS } from './categories';
-import type { Account, AccountId, Book, JournalEntry, JournalId } from './types';
+import type { Account, AccountId, Book, JournalEntry } from './types';
 
 export const STORAGE_KEY = 'ponacct:v1';
 
@@ -18,9 +19,11 @@ export interface View {
   readonly ledgerAccountId: AccountId | null;
   /** Journal history order. */
   readonly historyNewestFirst: boolean;
+  /** The new-entry form is in compound mode. */
+  readonly compoundForm: boolean;
 }
 
-export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null, historyNewestFirst: true };
+export const DEFAULT_VIEW: View = { page: 'balance', ledgerAccountId: null, historyNewestFirst: true, compoundForm: false };
 
 export interface Saved {
   readonly book: Book;
@@ -34,13 +37,31 @@ const accountSchema = z.object({
   order: z.number().finite(),
 });
 
-const journalSchema = z.object({
-  id: z.string(),
-  debitAccountId: z.string(),
-  creditAccountId: z.string(),
-  amount: z.number().int().positive(),
-  description: z.string().catch(''),
-});
+const lineSchema = z.object({ accountId: z.string(), amount: z.number() });
+
+const journalSchema = z.union([
+  z.object({
+    id: z.string(),
+    debits: z.array(lineSchema),
+    credits: z.array(lineSchema),
+    description: z.string().catch(''),
+  }),
+  // Before compound entries (up to v0.5): one account and one amount per side.
+  z
+    .object({
+      id: z.string(),
+      debitAccountId: z.string(),
+      creditAccountId: z.string(),
+      amount: z.number(),
+      description: z.string().catch(''),
+    })
+    .transform(({ id, debitAccountId, creditAccountId, amount, description }) => ({
+      id,
+      debits: [{ accountId: debitAccountId, amount }],
+      credits: [{ accountId: creditAccountId, amount }],
+      description,
+    })),
+]);
 
 const savedSchema = z.object({
   accounts: z.array(z.unknown()),
@@ -52,6 +73,7 @@ const viewSchema = z.object({
   page: z.enum(PAGE_KEYS).catch(DEFAULT_VIEW.page),
   ledgerAccountId: z.string().nullable().catch(null),
   historyNewestFirst: z.boolean().catch(DEFAULT_VIEW.historyNewestFirst),
+  compoundForm: z.boolean().catch(DEFAULT_VIEW.compoundForm),
 });
 
 /** Keep the items that parse; drop the rest individually instead of rejecting the whole file. */
@@ -69,14 +91,9 @@ export function parseSaved(raw: unknown): Saved | null {
   );
   const ids = new Set<string>(accounts.map((a) => a.id));
   const journals: JournalEntry[] = keepValid(journalSchema, top.data.journals)
-    .filter((j) => ids.has(j.debitAccountId) && ids.has(j.creditAccountId) && j.debitAccountId !== j.creditAccountId)
-    .map((j) => ({
-      id: j.id as JournalId,
-      debitAccountId: j.debitAccountId as AccountId,
-      creditAccountId: j.creditAccountId as AccountId,
-      amount: j.amount,
-      description: j.description,
-    }));
+    .filter((j) => entryError(ids, j.debits, j.credits) === null)
+    // Checked just above: every account id is known, so the brands hold.
+    .map((j) => j as unknown as JournalEntry);
   const v = viewSchema.safeParse(top.data.view);
   const view: View = v.success
     ? {
@@ -87,7 +104,7 @@ export function parseSaved(raw: unknown): Saved | null {
   return { book: { accounts, journals }, view };
 }
 
-/** v0.1 layout ({ accounts, journals } at the top level) plus `view`. v0.1's `tab` is read and ignored. */
+/** v0.1 layout ({ accounts, journals } at the top level) plus `view`. v0.1's `tab` is read and ignored; journals are written in the v0.6 line form. */
 export const serialize = ({ book, view }: Saved): string =>
   JSON.stringify({ accounts: book.accounts, journals: book.journals, view });
 

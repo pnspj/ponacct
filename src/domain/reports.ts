@@ -20,8 +20,8 @@ export interface LedgerRow {
   readonly journalId: JournalId;
   /** Which side of this account the amount was posted to. */
   readonly side: Side;
-  /** The other account of the journal entry (it sits on the opposite side). */
-  readonly counter: Account;
+  /** The account on the opposite side of the entry, or 'various' (諸口) when there are several. */
+  readonly counter: Account | 'various';
   readonly description: string;
   readonly amount: number;
   /** Running balance, debit-positive. */
@@ -48,7 +48,8 @@ export function generalLedger(book: Book, accountId: AccountId): Ledger | null {
   book.journals.forEach((j, i) => {
     for (const p of postingsOf(j)) {
       if (p.accountId !== accountId) continue;
-      const counter = byId.get(p.side === 'debit' ? j.creditAccountId : j.debitAccountId);
+      const others = p.side === 'debit' ? j.credits : j.debits;
+      const counter = others.length === 1 ? byId.get(others[0]!.accountId) : 'various';
       if (!counter) continue;
       if (p.side === 'debit') debitTotal += p.amount;
       else creditTotal += p.amount;
@@ -61,7 +62,7 @@ export function generalLedger(book: Book, accountId: AccountId): Ledger | null {
 
 /** Accounts that appear in at least one journal, in display order. */
 export function usedAccounts(book: Book): Account[] {
-  const used = new Set<string>(book.journals.flatMap((j) => [j.debitAccountId, j.creditAccountId]));
+  const used = new Set<string>(book.journals.flatMap(postingsOf).map((p) => p.accountId));
   return CATEGORIES.flatMap((c) => accountsIn(book.accounts, c.key)).filter((a) => used.has(a.id));
 }
 

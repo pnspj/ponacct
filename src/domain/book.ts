@@ -1,8 +1,8 @@
 // All changes to a Book go through this reducer, so they stay pure and testable.
 
 import { CATEGORIES, type CategoryKey } from './categories';
-import { accountsIn, isAccountUsed } from './ledger';
-import type { Account, AccountId, Book, JournalEntry, JournalId } from './types';
+import { accountsIn, isAccountUsed, linesTotal } from './ledger';
+import type { Account, AccountId, Book, JournalEntry, JournalId, JournalLine } from './types';
 
 const PRESET: Record<CategoryKey, readonly string[]> = {
   asset: ['現金', '普通預金', '売掛金', '商品', '前払費用', '備品'],
@@ -76,12 +76,38 @@ export function bookReducer(book: Book, action: BookAction): Book {
   }
 }
 
+/** One form row before validation; a row with neither account nor amount is ignored. */
+export interface DraftLine {
+  readonly accountId: string;
+  readonly amount: string;
+}
+
 /** Raw form input for a journal entry, before validation. */
 export interface JournalDraft {
-  readonly debitAccountId: string;
-  readonly creditAccountId: string;
-  readonly amount: string;
+  readonly debits: readonly DraftLine[];
+  readonly credits: readonly DraftLine[];
   readonly description: string;
+}
+
+export const ENTRY_ERROR = {
+  account: '借方・貸方の科目を選択してください',
+  amount: '金額は1以上の整数で入力してください',
+  duplicate: '同じ科目は1つの仕訳に1回だけ指定できます',
+  unbalanced: '借方合計と貸方合計が一致しません',
+} as const;
+
+/** The rules every journal entry obeys, for form input and stored data alike. Null when it does. */
+export function entryError(
+  knownIds: ReadonlySet<string>,
+  debits: readonly { accountId: string; amount: number }[],
+  credits: readonly { accountId: string; amount: number }[],
+): string | null {
+  const all = [...debits, ...credits];
+  if (debits.length === 0 || credits.length === 0 || all.some((l) => !knownIds.has(l.accountId))) return ENTRY_ERROR.account;
+  if (all.some((l) => !Number.isInteger(l.amount) || l.amount < 1)) return ENTRY_ERROR.amount;
+  if (new Set(all.map((l) => l.accountId)).size !== all.length) return ENTRY_ERROR.duplicate;
+  if (linesTotal(debits) !== linesTotal(credits)) return ENTRY_ERROR.unbalanced;
+  return null;
 }
 
 export type DraftResult =
@@ -90,24 +116,12 @@ export type DraftResult =
 
 /** Parse form input into journal fields; the only place entry rules are enforced. */
 export function parseDraft(book: Book, draft: JournalDraft): DraftResult {
-  const ids = new Set<string>(book.accounts.map((a) => a.id));
-  if (!ids.has(draft.debitAccountId) || !ids.has(draft.creditAccountId)) {
-    return { ok: false, error: '借方・貸方の科目を選択してください' };
-  }
-  if (draft.debitAccountId === draft.creditAccountId) {
-    return { ok: false, error: '借方と貸方に同じ科目は指定できません' };
-  }
-  const amount = Number(draft.amount);
-  if (draft.amount.trim() === '' || !Number.isInteger(amount) || amount < 1) {
-    return { ok: false, error: '金額は1以上の整数で入力してください' };
-  }
-  return {
-    ok: true,
-    fields: {
-      debitAccountId: draft.debitAccountId as AccountId,
-      creditAccountId: draft.creditAccountId as AccountId,
-      amount,
-      description: draft.description.trim(),
-    },
-  };
+  const lines = (rows: readonly DraftLine[]): JournalLine[] =>
+    rows
+      .filter((r) => r.accountId !== '' || r.amount.trim() !== '')
+      .map((r) => ({ accountId: r.accountId as AccountId, amount: r.amount.trim() === '' ? NaN : Number(r.amount) }));
+  const debits = lines(draft.debits);
+  const credits = lines(draft.credits);
+  const error = entryError(new Set(book.accounts.map((a) => a.id)), debits, credits);
+  return error ? { ok: false, error } : { ok: true, fields: { debits, credits, description: draft.description.trim() } };
 }

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { BookAction } from '../domain/book';
-import type { CategoryKey } from '../domain/categories';
-import { accountMap } from '../domain/ledger';
+import type { CategoryKey, Side } from '../domain/categories';
+import { accountMap, isCompound } from '../domain/ledger';
 import { journalNumbers } from '../domain/reports';
-import { newAccountId, newJournalId, type AccountId, type Book, type JournalId } from '../domain/types';
+import type { View } from '../domain/storage';
+import { newAccountId, newJournalId, type AccountId, type Book, type JournalId, type JournalLine } from '../domain/types';
 import { Badge } from './Badge';
 import { JournalForm } from './JournalForm';
 import { yen } from './format';
@@ -11,12 +12,13 @@ import { yen } from './format';
 interface Props {
   book: Book;
   dispatch: (action: BookAction) => void;
-  newestFirst: boolean;
-  onNewestFirst: (newestFirst: boolean) => void;
+  view: View;
+  onView: (view: Partial<View>) => void;
 }
 
-export function JournalPanel({ book, dispatch, newestFirst, onNewestFirst }: Props) {
+export function JournalPanel({ book, dispatch, view, onView }: Props) {
   const [editingId, setEditingId] = useState<JournalId | null>(null);
+  const newestFirst = view.historyNewestFirst;
   const byId = accountMap(book);
   const numbers = journalNumbers(book);
 
@@ -28,8 +30,10 @@ export function JournalPanel({ book, dispatch, newestFirst, onNewestFirst }: Pro
 
   return (
     <>
-      <h2>仕訳入力</h2>
       <JournalForm
+        heading={<h2>仕訳入力</h2>}
+        compound={view.compoundForm}
+        onCompoundChange={(compoundForm) => onView({ compoundForm })}
         book={book}
         number={book.journals.length + 1}
         onSubmit={(fields) => dispatch({ type: 'journal/add', entry: { id: newJournalId(), ...fields } })}
@@ -42,7 +46,7 @@ export function JournalPanel({ book, dispatch, newestFirst, onNewestFirst }: Pro
           type="button"
           className="icon-btn"
           title="並び順を切り替える"
-          onClick={() => onNewestFirst(!newestFirst)}
+          onClick={() => onView({ historyNewestFirst: !newestFirst })}
         >
           {newestFirst ? '新しい順 ↓' : '古い順 ↑'}
         </button>
@@ -67,21 +71,53 @@ export function JournalPanel({ book, dispatch, newestFirst, onNewestFirst }: Pro
               </li>
             );
           }
-          const debit = byId.get(j.debitAccountId);
-          const credit = byId.get(j.creditAccountId);
+          const badge = (side: Side, line: JournalLine | undefined) => {
+            const acc = line && byId.get(line.accountId);
+            return acc && <Badge name={acc.name} category={acc.category} side={side} />;
+          };
+          const desc = <div className="desc" title={j.description}>{j.description}</div>;
+          const ops = (
+            <div className="ops">
+              <button type="button" className="icon-btn" onClick={() => setEditingId(j.id)}>編集</button>
+              <button type="button" className="icon-btn danger" onClick={() => dispatch({ type: 'journal/delete', id: j.id })}>
+                削除
+              </button>
+            </div>
+          );
+          if (isCompound(j)) {
+            // A small transfer slip: debit and credit lines side by side, the whole entry edited and deleted as one.
+            const rows = Array.from({ length: Math.max(j.debits.length, j.credits.length) }, (_, i) => i);
+            const amount = (line: JournalLine | undefined) => <div className="num-cell">{line && yen(line.amount)}</div>;
+            return (
+              <li key={j.id} className="journal-row jgrid is-compound">
+                <div className="jno">{numbers.get(j.id)}</div>
+                <div className="compound-body">
+                  <div className="compound-lines">
+                    {rows.map((i) => (
+                      <Fragment key={i}>
+                        <div>{badge('debit', j.debits[i])}</div>
+                        {amount(j.debits[i])}
+                        <div className="compound-credit">{badge('credit', j.credits[i])}</div>
+                        {amount(j.credits[i])}
+                      </Fragment>
+                    ))}
+                  </div>
+                  <div className="compound-foot">
+                    {desc}
+                    {ops}
+                  </div>
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={j.id} className="journal-row jgrid">
               <div className="jno">{numbers.get(j.id)}</div>
-              <div>{debit && <Badge name={debit.name} category={debit.category} side="debit" />}</div>
-              <div>{credit && <Badge name={credit.name} category={credit.category} side="credit" />}</div>
-              <div className="amount num-cell">{yen(j.amount)}円</div>
-              <div className="desc" title={j.description}>{j.description}</div>
-              <div className="ops">
-                <button type="button" className="icon-btn" onClick={() => setEditingId(j.id)}>編集</button>
-                <button type="button" className="icon-btn danger" onClick={() => dispatch({ type: 'journal/delete', id: j.id })}>
-                  削除
-                </button>
-              </div>
+              <div>{badge('debit', j.debits[0])}</div>
+              <div>{badge('credit', j.credits[0])}</div>
+              <div className="amount num-cell">{yen(j.debits[0]!.amount)}円</div>
+              {desc}
+              {ops}
             </li>
           );
         })}

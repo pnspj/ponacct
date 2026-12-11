@@ -17,13 +17,21 @@ export interface Account {
   readonly order: number;
 }
 
-/** A single (1:1) journal entry. */
-export interface JournalEntry {
-  readonly id: JournalId;
-  readonly debitAccountId: AccountId;
-  readonly creditAccountId: AccountId;
+/** One account and amount on one side of a journal entry. */
+export interface JournalLine {
+  readonly accountId: AccountId;
   /** Positive integer (yen). */
   readonly amount: number;
+}
+
+/**
+ * A journal entry: one or more lines per side, equal totals, each account at most once.
+ * A single (1:1) entry is just one line on each side; nothing marks an entry as compound.
+ */
+export interface JournalEntry {
+  readonly id: JournalId;
+  readonly debits: readonly JournalLine[];
+  readonly credits: readonly JournalLine[];
   readonly description: string;
 }
 

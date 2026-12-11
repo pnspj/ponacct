@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bookReducer, parseDraft, presetBook, type BookAction } from './book';
+import { bookReducer, ENTRY_ERROR, parseDraft, presetBook, type BookAction, type JournalDraft } from './book';
 import { accountsIn, balances, sideTotal, summarize } from './ledger';
 import { generalLedger, balanceSheet, incomeStatement, trialBalance, usedAccounts } from './reports';
 import { SAMPLES } from './samples';
 import { DEFAULT_VIEW, exportBook, importBook, loadSaved, parseSaved, serialize } from './storage';
-import type { AccountId, Book, JournalId } from './types';
+import type { Account, AccountId, Book, JournalEntry, JournalId } from './types';
 
 const idOf = (book: Book, name: string): AccountId => {
   const a = book.accounts.find((x) => x.name === name);
@@ -13,11 +13,18 @@ const idOf = (book: Book, name: string): AccountId => {
 };
 
 let n = 0;
-const entry = (book: Book, debit: string, credit: string, amount: number, description = '') => ({
+const entry = (book: Book, debit: string, credit: string, amount: number, description = ''): JournalEntry => ({
   id: `jrn_t${++n}` as JournalId,
-  debitAccountId: idOf(book, debit),
-  creditAccountId: idOf(book, credit),
-  amount,
+  debits: [{ accountId: idOf(book, debit), amount }],
+  credits: [{ accountId: idOf(book, credit), amount }],
+  description,
+});
+
+/** A compound entry from [account name, amount] pairs. */
+const compound = (book: Book, debits: [string, number][], credits: [string, number][], description = ''): JournalEntry => ({
+  id: `jrn_t${++n}` as JournalId,
+  debits: debits.map(([name, amount]) => ({ accountId: idOf(book, name), amount })),
+  credits: credits.map(([name, amount]) => ({ accountId: idOf(book, name), amount })),
   description,
 });
 
@@ -67,7 +74,7 @@ describe('bookReducer', () => {
   it('updates and deletes journals', () => {
     const b = sample();
     const last = b.journals.at(-1)!;
-    const updated = bookReducer(b, { type: 'journal/update', entry: { ...last, debitAccountId: idOf(b, '通信費'), amount: 2500 } });
+    const updated = bookReducer(b, { type: 'journal/update', entry: { ...last, debits: [{ accountId: idOf(b, '通信費'), amount: 2500 }], credits: [{ ...last.credits[0]!, amount: 2500 }] } });
     expect(balances(updated).get(idOf(b, '通信費'))).toBe(2500);
     expect(balances(updated).get(idOf(b, '旅費交通費'))).toBe(0);
     const deleted = bookReducer(updated, { type: 'journal/delete', id: last.id });
@@ -106,21 +113,43 @@ describe('bookReducer', () => {
 
 describe('parseDraft', () => {
   const b = presetBook();
-  const draft = { debitAccountId: 'acc_1', creditAccountId: 'acc_12', amount: '100', description: ' memo ' };
+  const single = (debit: string, credit: string, amount: string): JournalDraft => ({
+    debits: [{ accountId: debit, amount }],
+    credits: [{ accountId: credit, amount }],
+    description: ' memo ',
+  });
+  const blank = { accountId: '', amount: '' };
+
   it('accepts a valid draft and trims the description', () => {
-    expect(parseDraft(b, draft)).toEqual({
+    expect(parseDraft(b, single('acc_1', 'acc_12', '100'))).toEqual({
       ok: true,
-      fields: { debitAccountId: 'acc_1', creditAccountId: 'acc_12', amount: 100, description: 'memo' },
+      fields: { debits: [{ accountId: 'acc_1', amount: 100 }], credits: [{ accountId: 'acc_12', amount: 100 }], description: 'memo' },
     });
   });
   it.each([
-    [{ debitAccountId: '' }, '借方・貸方の科目を選択してください'],
-    [{ creditAccountId: 'acc_1' }, '借方と貸方に同じ科目は指定できません'],
-    [{ amount: '0' }, '金額は1以上の整数で入力してください'],
-    [{ amount: '1.5' }, '金額は1以上の整数で入力してください'],
-    [{ amount: '' }, '金額は1以上の整数で入力してください'],
-  ])('rejects %o', (patch, error) => {
-    expect(parseDraft(b, { ...draft, ...patch })).toEqual({ ok: false, error });
+    [single('', 'acc_12', '100'), ENTRY_ERROR.account],
+    [single('acc_1', 'acc_1', '100'), ENTRY_ERROR.duplicate],
+    [single('acc_1', 'acc_12', '0'), ENTRY_ERROR.amount],
+    [single('acc_1', 'acc_12', '1.5'), ENTRY_ERROR.amount],
+    [single('acc_1', 'acc_12', ''), ENTRY_ERROR.amount],
+    [single('', '', ''), ENTRY_ERROR.account],
+  ])('rejects %o', (draft, error) => {
+    expect(parseDraft(b, draft)).toEqual({ ok: false, error });
+  });
+
+  it('skips blank rows of a compound draft and checks the totals', () => {
+    const draft: JournalDraft = {
+      debits: [{ accountId: 'acc_3', amount: '11000' }, blank, blank],
+      credits: [blank, { accountId: 'acc_14', amount: '10000' }, { accountId: 'acc_17', amount: '1000' }],
+      description: '',
+    };
+    expect(parseDraft(b, draft)).toMatchObject({ ok: true, fields: { debits: [{ amount: 11000 }], credits: [{ amount: 10000 }, { amount: 1000 }] } });
+    expect(parseDraft(b, { ...draft, debits: [{ accountId: 'acc_3', amount: '10000' }] })).toEqual({ ok: false, error: ENTRY_ERROR.unbalanced });
+    expect(parseDraft(b, { ...draft, debits: [{ accountId: 'acc_3', amount: '11000' }, { accountId: '', amount: '5' }] })).toEqual({
+      ok: false,
+      error: ENTRY_ERROR.account,
+    });
+    expect(parseDraft(b, { ...draft, debits: [{ accountId: 'acc_14', amount: '11000' }] })).toEqual({ ok: false, error: ENTRY_ERROR.duplicate });
   });
 });
 
@@ -136,12 +165,18 @@ describe('storage', () => {
     tab: 'accounts',
   };
 
-  it('reads data saved by v0.1 and writes the same layout back', () => {
+  it('reads data saved by v0.1 and writes it back with journals in the line form', () => {
     const saved = parseSaved(v01);
     expect(saved?.book.accounts.map((a) => a.name)).toEqual(['キャッシュ', '資本金', '建物']);
     expect(saved?.view).toEqual(DEFAULT_VIEW);
-    const { tab: _tab, ...rest } = v01;
-    expect(JSON.parse(serialize(saved!))).toEqual({ ...rest, view: DEFAULT_VIEW });
+    const v06Journal = {
+      id: 'jrn_27',
+      debits: [{ accountId: 'acc_1', amount: 10000 }],
+      credits: [{ accountId: 'acc_12', amount: 10000 }],
+      description: '元入れ',
+    };
+    expect(JSON.parse(serialize(saved!))).toEqual({ accounts: v01.accounts, journals: [v06Journal], view: DEFAULT_VIEW });
+    expect(parseSaved(JSON.parse(serialize(saved!)))).toEqual(saved);
   });
 
   it('keeps the result-pane view and drops a ledger account that no longer exists', () => {
@@ -171,10 +206,14 @@ describe('storage', () => {
         { id: 'j2', debitAccountId: 'acc_1', creditAccountId: 'acc_12', amount: -3 },
         { id: 'j3', debitAccountId: 'acc_1', creditAccountId: 'acc_1', amount: 3 },
         { id: 'j4', debitAccountId: 'acc_1', creditAccountId: 'acc_12', amount: 3 },
+        { id: 'j5', debits: [{ accountId: 'acc_1', amount: 3 }], credits: [{ accountId: 'acc_12', amount: 2 }] },
+        { id: 'j6', debits: [{ accountId: 'acc_1', amount: 3 }], credits: [] },
+        { id: 'j7', debits: [{ accountId: 'acc_1', amount: 3 }], credits: [{ accountId: 'acc_12', amount: 1 }, { accountId: 'acc_12', amount: 2 }] },
+        { id: 'j8', debits: [{ accountId: 'acc_1', amount: 3 }], credits: [{ accountId: 'acc_12', amount: 1 }, { accountId: 'acc_26', amount: 2 }] },
       ],
     });
     expect(saved?.book.accounts).toHaveLength(3);
-    expect(saved?.book.journals.map((j) => j.id)).toEqual(['jrn_27', 'j4']);
+    expect(saved?.book.journals.map((j) => j.id)).toEqual(['jrn_27', 'j4', 'j8']);
     expect(saved?.book.journals[1]?.description).toBe('');
   });
 
@@ -184,6 +223,8 @@ describe('storage', () => {
     expect(parseSaved({ accounts: 'x' })).toBeNull();
   });
 });
+
+const counterName = (c: Account | 'various') => (c === 'various' ? '諸口' : c.name);
 
 describe('reports', () => {
   // 現金/資本金 10,000, 現金/買掛金 5,000, 旅費交通費/現金 1,000, plus 売掛金/売上 3,000.
@@ -195,13 +236,35 @@ describe('reports', () => {
   it('posts journals to the general ledger with a running balance', () => {
     const b = book();
     const l = generalLedger(b, idOf(b, '現金'))!;
-    expect(l.rows.map((r) => [r.no, r.side, r.counter.name, r.amount, r.balance])).toEqual([
+    expect(l.rows.map((r) => [r.no, r.side, counterName(r.counter), r.amount, r.balance])).toEqual([
       [1, 'debit', '資本金', 10000, 10000],
       [2, 'debit', '買掛金', 5000, 15000],
       [3, 'credit', '旅費交通費', 1000, 14000],
     ]);
     expect([l.debitTotal, l.creditTotal, l.balance]).toEqual([15000, 1000, 14000]);
     expect(generalLedger(b, idOf(b, '資本金'))!.balance).toBe(-10000);
+  });
+
+  it('posts a compound entry line by line, with 諸口 as the counter of the single side', () => {
+    const b0 = presetBook();
+    const b = apply(
+      b0,
+      { type: 'journal/add', entry: entry(b0, '現金', '資本金', 10000) },
+      { type: 'journal/add', entry: compound(b0, [['仕入', 3000], ['旅費交通費', 500]], [['現金', 1500], ['買掛金', 2000]]) },
+      { type: 'journal/add', entry: compound(b0, [['売掛金', 7000], ['現金', 1000]], [['売上', 8000]]) },
+    );
+    const cash = generalLedger(b, idOf(b, '現金'))!;
+    expect(cash.rows.map((r) => [r.no, r.side, counterName(r.counter), r.amount])).toEqual([
+      [1, 'debit', '資本金', 10000],
+      [2, 'credit', '諸口', 1500],
+      [3, 'debit', '売上', 1000],
+    ]);
+    expect(generalLedger(b, idOf(b, '売上'))!.rows.map((r) => counterName(r.counter))).toEqual(['諸口']);
+    const t = trialBalance(b);
+    expect([t.debitTotal, t.creditTotal]).toEqual([21500, 21500]);
+    expect(sideTotal(summarize(b), 'debit')).toBe(sideTotal(summarize(b), 'credit'));
+    expect(usedAccounts(b).map((a) => a.name)).toEqual(['現金', '売掛金', '買掛金', '資本金', '売上', '仕入', '旅費交通費']);
+    expect(bookReducer(b, { type: 'account/delete', id: idOf(b, '旅費交通費') })).toBe(b);
   });
 
   it('lists only used accounts in display order', () => {

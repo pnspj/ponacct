@@ -73,8 +73,8 @@ export function App() {
           <div className="pane"><JournalPanel
               book={book}
               dispatch={dispatch}
-              newestFirst={view.historyNewestFirst}
-              onNewestFirst={(historyNewestFirst) => dispatch({ type: 'view/set', view: { historyNewestFirst } })}
+              view={view}
+              onView={(v) => dispatch({ type: 'view/set', view: v })}
             /></div>
           <div className="pane">
             <ResultView book={book} view={view} onView={(v) => dispatch({ type: 'view/set', view: v })} />
