@@ -64,6 +64,26 @@ h2 { font-size: 15px; margin: 20px 0 10px; }
 
 .pane-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 960px) { .pane-grid { grid-template-columns: 1fr; } }
+/*
+ * Side by side with room to spare, the window itself stops scrolling: the header and the entry form stay put,
+ * and the history and the result pane scroll on their own, so any two spots can be compared.
+ * Narrow or short windows keep the whole page scrolling.
+ */
+@media (min-width: 961px) and (min-height: 600px) {
+  body { overflow: hidden; }
+  #root { display: flex; flex-direction: column; height: 100dvh; }
+  main { flex: 1; min-height: 0; width: 100%; padding-bottom: 16px; }
+  .pane-grid { height: 100%; align-items: stretch; }
+  .pane { min-height: 0; }
+  .pane--journal { display: flex; flex-direction: column; }
+  .pane--journal .journal-list { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+  .pane--result { overflow-y: auto; }
+  /* The five-element box takes whatever height the pane has left, down to a readable minimum. */
+  .pane--result:has(.balance) { display: flex; flex-direction: column; }
+  .pane--result .result-view:has(> .balance) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .pane--result .balance { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .pane--result .balance-box { flex: 1 1 0; height: auto; min-height: 320px; }
+}
 .pane { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; container-type: inline-size; }
 
 dialog { background: var(--surface); color: var(--ink); }

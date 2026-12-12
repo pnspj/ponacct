@@ -80,13 +80,13 @@ export function App() {
 
       <main key={generation}>
         <div className="pane-grid">
-          <div className="pane"><JournalPanel
+          <div className="pane pane--journal"><JournalPanel
               book={book}
               dispatch={dispatch}
               view={view}
               onView={(v) => dispatch({ type: 'view/set', view: v })}
             /></div>
-          <div className="pane">
+          <div className="pane pane--result">
             <ResultView book={book} view={view} onView={(v) => dispatch({ type: 'view/set', view: v })} />
           </div>
         </div>
