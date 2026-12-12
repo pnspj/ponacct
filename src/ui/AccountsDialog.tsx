@@ -95,7 +95,7 @@ export function AccountsDialog({ book, dispatch }: Props) {
                         <button type="button" className="icon-btn" title="下へ" disabled={i === rows.length - 1}
                           onClick={() => dispatch({ type: 'account/move', id: a.id, delta: 1 })}>↓</button>
                         <button type="button" className="icon-btn danger" disabled={used || locked}
-                          title={locked ? LOCKED_HINT : used ? '仕訳・開始残高で使用中のため削除できません' : '削除'}
+                          title={locked ? LOCKED_HINT : used ? '仕訳・開始残高（前T/B）で使用中のため削除できません' : '削除'}
                           onClick={() => dispatch({ type: 'account/delete', id: a.id })}>削除</button>
                       </span>
                     </li>

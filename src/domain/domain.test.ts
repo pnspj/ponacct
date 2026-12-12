@@ -531,8 +531,16 @@ describe('closing mode', () => {
     // Cleared by the tax entry: still listed, now zero.
     expect(by('仮払法人税等')).toMatchObject({ debit: 0, credit: 0, changed: true });
     expect(by('法人税等')).toMatchObject({ debit: 111_300, added: true });
-    // New accounts follow the 前T/B rows, in chart order.
-    expect(post.rows.slice(23).map((r) => r.account.name)).toEqual([
+    // By the five elements; within each, the 前T/B order and then the added accounts in chart order.
+    expect(post.rows.map((r) => r.account.name)).toEqual([
+      '現金', '当座預金', '売掛金', '貸倒引当金', '繰越商品', '仮払法人税等', '備品', '減価償却累計額', '貯蔵品', '前払費用',
+      '買掛金', '借入金', '未払費用', '前受収益', '未払法人税等',
+      '資本金', '繰越利益剰余金',
+      '売上', '受取手数料',
+      '仕入', '給料', '支払家賃', '保険料', '通信費', '水道光熱費', '消耗品費', '租税公課', '支払利息', '減価償却費', '貸倒引当金繰入', '法人税等',
+    ]);
+    // The worksheet keeps the 前T/B rows first and appends the added accounts.
+    expect(worksheet(b).rows.slice(23).map((r) => r.account.name)).toEqual([
       '貯蔵品', '前払費用', '未払費用', '前受収益', '未払法人税等', '減価償却費', '貸倒引当金繰入', '法人税等',
     ]);
 

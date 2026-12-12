@@ -33,7 +33,7 @@ const PAGES: Record<PageKey, { label: string; short: string; lead: string }> = {
   pretrial: {
     label: '決算整理前残高試算表',
     short: '前T/B',
-    lead: '問題で与えられた決算整理前の残高です。決算整理仕訳を入れても変わりません。',
+    lead: '決算整理前の残高を一覧にした表です。決算整理仕訳を入れても変わりません。',
   },
   posttrial: {
     label: '決算整理後残高試算表',
@@ -83,7 +83,7 @@ export function ResultView({ book, view, onView }: Props) {
   );
 
   return (
-    <div className="result-view">
+    <div className={`result-view result-view--${mode}`}>
       <Pager label="帳票" className="pager--main" onPrev={step(-1)} onNext={step(1)}>
         <h2 className="pager-title">{PAGES[view.page].label}</h2>
       </Pager>

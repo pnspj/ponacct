@@ -1,7 +1,7 @@
 // The books, in the order they are made: journal → general ledger → trial
 // balance → income statement → balance sheet. Each is a fold over postings.
 
-import { CATEGORIES, CATEGORY, OPPOSITE, type CategoryKey, type Side } from './categories';
+import { CATEGORIES, CATEGORY, CATEGORY_KEYS, OPPOSITE, type CategoryKey, type Side } from './categories';
 import { accountMap, accountsIn, balances, debitPositive, postings, postingsOf, summarize, type CategorySummary } from './ledger';
 import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalId } from './types';
 
@@ -259,11 +259,17 @@ export interface PostTrial {
   readonly total: AmountPair;
 }
 
-/** 決算整理後残高試算表: 前T/B plus the adjusting entries, with what changed marked. */
+/**
+ * 決算整理後残高試算表: 前T/B plus the adjusting entries, with what changed marked.
+ * Rows go by the five elements; within each, the 前T/B order, then the accounts the adjustments added.
+ */
 export function postTrial(book: Book): PostTrial {
   const pre = preAmounts(book);
   const bal = balances(book);
-  const rows = closingAccounts(book).map((account): PostTrialRow => {
+  const rank = (a: Account) => CATEGORY_KEYS.indexOf(a.category);
+  // Array.prototype.sort is stable, so the order within a category is kept.
+  const accounts = closingAccounts(book).sort((a, b) => rank(a) - rank(b));
+  const rows = accounts.map((account): PostTrialRow => {
     const after = debitPositive(account.category, bal.get(account.id) ?? 0);
     const before = pre.get(account.id);
     return {
@@ -286,6 +292,9 @@ export interface WorksheetRow {
   /** 損益計算書欄 / 貸借対照表欄: the adjusted balance, in the column of its statement. */
   readonly pl: AmountPair;
   readonly bs: AmountPair;
+  /** As in the 後T/B: the adjusted balance differs from the 前T/B, or the account is not in it. */
+  readonly changed: boolean;
+  readonly added: boolean;
 }
 
 export interface Worksheet {
@@ -309,14 +318,18 @@ export function worksheet(book: Book): Worksheet {
     adjust.set(p.accountId, a);
   }
   const rows = closingAccounts(book).map((account): WorksheetRow => {
-    const after = pairOf(debitPositive(account.category, bal.get(account.id) ?? 0));
+    const balance = debitPositive(account.category, bal.get(account.id) ?? 0);
+    const before = pre.get(account.id);
+    const after = pairOf(balance);
     const onPL = CATEGORY[account.category].statement === 'PL';
     return {
       account,
-      trial: pairOf(pre.get(account.id) ?? 0),
+      trial: pairOf(before ?? 0),
       adjust: adjust.get(account.id) ?? ZERO,
       pl: onPL ? after : ZERO,
       bs: onPL ? ZERO : after,
+      changed: before !== balance,
+      added: before === undefined,
     };
   });
   const pl = sumPairs(rows.map((r) => r.pl));

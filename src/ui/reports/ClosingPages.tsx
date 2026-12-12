@@ -5,6 +5,7 @@ import { postTrial, preTrial, worksheet, type AmountPair, type Worksheet } from 
 import type { Account, AccountId, Book } from '../../domain/types';
 import { yen } from '../format';
 import { useBackdropClose } from '../useBackdropClose';
+import { Badge } from '../Badge';
 import { AccountLink } from './AccountLink';
 
 interface Props {
@@ -15,8 +16,10 @@ interface Props {
 const cell = (n: number) => (n === 0 ? '' : yen(n));
 const sideOf = (p: AmountPair) => (p.debit > 0 ? 'debit' : p.credit > 0 ? 'credit' : null);
 
-function Link({ account, pair, onAccount }: { account: Account; pair: AmountPair; onAccount: (id: AccountId) => void }) {
+/** The account as a badge on the side of its amount; a link to its ledger when onAccount is given. */
+function Link({ account, pair, onAccount }: { account: Account; pair: AmountPair; onAccount?: (id: AccountId) => void }) {
   const side = sideOf(pair);
+  if (!onAccount) return <Badge name={account.name} category={account.category} {...(side ? { side } : {})} />;
   return (
     <AccountLink
       name={account.name}
@@ -27,6 +30,22 @@ function Link({ account, pair, onAccount }: { account: Account; pair: AmountPair
     />
   );
 }
+
+/** Rows the adjustments touched, marked the same way in the 後T/B and the 精算表. */
+const rowClass = (r: { changed: boolean; added: boolean }) => (r.added ? 'is-added' : r.changed ? 'is-changed' : undefined);
+
+function RowTag({ changed, added }: { changed: boolean; added: boolean }) {
+  if (added) return <span className="row-tag row-tag--added">追加</span>;
+  if (changed) return <span className="row-tag row-tag--changed">変更</span>;
+  return null;
+}
+
+const LEGEND = (
+  <>
+    <span className="row-tag row-tag--changed">変更</span>は前T/Bから金額が変わった科目、
+    <span className="row-tag row-tag--added">追加</span>は決算整理で追加した科目です。
+  </>
+);
 
 const NO_TRIAL = <p className="empty">前T/Bがまだありません。ヘッダーの「前T/B」から入力します。</p>;
 
@@ -87,11 +106,14 @@ export function PostTrialPage({ book, onAccount }: Props) {
           // A balance cleared by the adjustments still shows, as 0 on the side it used to be.
           const zeroSide = r.debit === 0 && r.credit === 0 ? sideOf(r.before) : null;
           const amount = (side: 'debit' | 'credit') => (zeroSide === side ? '0' : cell(r[side]));
-          const hint = r.added ? '決算整理で新しく出てきた科目' : r.changed ? `前T/B ${was(r.before)} → ${was(r)}` : undefined;
+          const hint = r.added ? '決算整理で追加した科目（前T/Bにはない）' : r.changed ? `前T/B ${was(r.before)} → ${was(r)}` : undefined;
           return (
-            <tr key={r.account.id} className={r.changed ? 'is-changed' : undefined} title={hint}>
+            <tr key={r.account.id} className={rowClass(r)} title={hint}>
               <td className="num">{amount('debit')}</td>
-              <td className="center"><Link account={r.account} pair={r} onAccount={onAccount} /></td>
+              <td className="center">
+                <Link account={r.account} pair={r} onAccount={onAccount} />
+                <RowTag {...r} />
+              </td>
               <td className="num">{amount('credit')}</td>
             </tr>
           );
@@ -99,7 +121,7 @@ export function PostTrialPage({ book, onAccount }: Props) {
       </PairTable>
       {check(t.total)}
       <p className="report-note">
-        色の付いた行は、前T/Bから金額が変わった科目と、決算整理で新しく出てきた科目です。行にマウスを乗せると前T/Bの金額を表示します。当期純利益は損益計算書で確かめます。
+        {LEGEND}行にマウスを乗せると前T/Bの金額を表示します。並び順は5要素順で、同じ区分の中では前T/Bの順のあとに追加した科目が続きます。当期純利益は損益計算書で確かめます。
       </p>
     </>
   );
@@ -142,9 +164,10 @@ function WorksheetTable({ ws, onAccount }: { ws: Worksheet; onAccount?: (id: Acc
           // The badge sits on the side of the adjusted balance (or of the 前T/B, when that cleared to zero).
           const after = sumOf(r.pl, r.bs);
           return (
-          <tr key={r.account.id} className={r.adjust.debit || r.adjust.credit ? 'is-changed' : undefined}>
+          <tr key={r.account.id} className={rowClass(r)}>
             <td className="ws-account">
-              {onAccount ? <Link account={r.account} pair={sideOf(after) ? after : r.trial} onAccount={onAccount} /> : r.account.name}
+              <Link account={r.account} pair={sideOf(after) ? after : r.trial} {...(onAccount ? { onAccount } : {})} />
+              <RowTag {...r} />
             </td>
             {GROUPS.map(([k]) => (
               <Pair key={k} pair={r[k]} />
@@ -208,7 +231,7 @@ export function WorksheetPage({ book, onAccount }: Props) {
       </div>
       <p className={`balance-check ${ok ? 'ok' : 'ng'}`}>{ok ? '✓ どの欄も借方合計 ＝ 貸方合計' : '✗ 貸借不一致の欄があります'}</p>
       <p className="report-note">
-        色の付いた行は、修正記入（決算整理仕訳）のある科目です。損益計算書欄の差額が当期純利益（または当期純損失）で、貸借対照表欄の差額と一致します。横にスクロールするか、「拡大」で画面いっぱいに表示します。
+        {LEGEND}損益計算書欄の差額が当期純利益（または当期純損失）で、貸借対照表欄の差額と一致します。横にスクロールするか、「拡大」で画面いっぱいに表示します。
       </p>
       <dialog ref={dialogRef} className="ws-dialog" {...backdrop}>
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>×</button>

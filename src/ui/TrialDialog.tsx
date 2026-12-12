@@ -83,7 +83,7 @@ export function TrialDialog({ book, dispatch }: Props) {
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={close}>×</button>
         <h2>決算整理前残高試算表（前T/B）</h2>
         <p className="opening-lead">
-          問題の前T/Bを上から順に入力します。1行には借方か貸方のどちらか一方の金額を入れます。貸倒引当金・減価償却累計額などは貸方に入れます。決算整理仕訳は、メイン画面の仕訳入力から入れます。
+          決算整理前の残高を、上から順に入力します。1行には借方か貸方のどちらか一方の金額を入れます。貸倒引当金・減価償却累計額などは貸方に入れます。決算整理仕訳は、メイン画面の仕訳入力から入れます。
         </p>
         <form
           className="trial-form"

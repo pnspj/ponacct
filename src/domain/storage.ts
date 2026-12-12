@@ -19,7 +19,7 @@ export type PageKey = (typeof PAGE_KEYS)[number];
 /** A mode's pages: overview pages set apart, then the main flow in the order the books are made. */
 export const MODE_PAGES: Record<Mode, { readonly extra: readonly PageKey[]; readonly flow: readonly PageKey[] }> = {
   normal: { extra: ['balance'], flow: ['ledger', 'trial', 'pl', 'bs'] },
-  closing: { extra: ['balance', 'ledger'], flow: ['pretrial', 'posttrial', 'worksheet', 'pl', 'bs'] },
+  closing: { extra: ['balance', 'ledger'], flow: ['pretrial', 'worksheet', 'posttrial', 'pl', 'bs'] },
 };
 
 /** Paging order: overview pages first, then the flow. */
