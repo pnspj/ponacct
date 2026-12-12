@@ -8,6 +8,8 @@ import { newAccountId, newJournalId, type AccountId, type Book, type JournalId, 
 import { Badge } from './Badge';
 import { JournalForm } from './JournalForm';
 import { yen } from './format';
+import { useMode } from './mode';
+import { PreTrialPage } from './reports/ClosingPages';
 
 interface Props {
   book: Book;
@@ -21,6 +23,8 @@ export function JournalPanel({ book, dispatch, view, onView }: Props) {
   const newestFirst = view.historyNewestFirst;
   const byId = accountMap(book);
   const numbers = journalNumbers(book);
+  const mode = useMode();
+  const closing = mode === 'closing';
 
   const addAccount = (category: CategoryKey, name: string): AccountId => {
     const id = newAccountId();
@@ -28,10 +32,30 @@ export function JournalPanel({ book, dispatch, view, onView }: Props) {
     return id;
   };
 
+  // Closing mode: the left pane can show the 前T/B instead, to set beside the 後T/B or 精算表 on the right.
+  const paneSwitch = closing && (
+    <div className="seg left-switch" role="group" aria-label="左ペインの表示">
+      <button type="button" aria-pressed={view.leftPane === 'journal'} onClick={() => onView({ leftPane: 'journal' })}>決算整理仕訳</button>
+      <button type="button" aria-pressed={view.leftPane === 'pretrial'} onClick={() => onView({ leftPane: 'pretrial' })}>前T/B</button>
+    </div>
+  );
+  if (closing && view.leftPane === 'pretrial') {
+    return (
+      <>
+        {paneSwitch}
+        <h2>決算整理前残高試算表</h2>
+        <div className="left-report">
+          <PreTrialPage book={book} onAccount={(id) => onView({ page: 'ledger', ledgerAccountId: id })} />
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
+      {paneSwitch}
       <JournalForm
-        heading={<h2>仕訳入力</h2>}
+        heading={<h2>{closing ? '決算整理仕訳の入力' : '仕訳入力'}</h2>}
         compound={view.compoundForm}
         onCompoundChange={(compoundForm) => onView({ compoundForm })}
         book={book}
@@ -41,7 +65,7 @@ export function JournalPanel({ book, dispatch, view, onView }: Props) {
       />
 
       <div className="history-head">
-        <h2>仕訳履歴</h2>
+        <h2>{closing ? '決算整理仕訳' : '仕訳履歴'}</h2>
         <button
           type="button"
           className="icon-btn"
@@ -52,7 +76,7 @@ export function JournalPanel({ book, dispatch, view, onView }: Props) {
         </button>
       </div>
       <ol className="journal-list">
-        {book.journals.length === 0 && <li className="empty">まだ仕訳がありません</li>}
+        {book.journals.length === 0 && <li className="empty">{closing ? 'まだ決算整理仕訳がありません' : 'まだ仕訳がありません'}</li>}
         {(newestFirst ? [...book.journals].reverse() : book.journals).map((j) => {
           if (j.id === editingId) {
             return (

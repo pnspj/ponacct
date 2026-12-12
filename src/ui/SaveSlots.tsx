@@ -1,13 +1,17 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { Slot, Slots } from '../domain/storage';
-import type { Book } from '../domain/types';
+import { MODE_LABEL, type Book, type Mode } from '../domain/types';
 import { isComposing } from './keys';
+import { replaceWarning } from './mode';
 
 interface Props {
+  /** The current mode: a save records it, and loading a slot of the other mode switches there. */
+  mode: Mode;
+  /** The current mode's working book. */
   book: Book;
   slots: Slots;
   onSlots: (slots: Slots) => void;
-  onLoad: (book: Book) => void;
+  onLoad: (mode: Mode, book: Book) => void;
   /** Report the outcome in the dialog's message line. */
   onMessage: (message: string) => void;
 }
@@ -18,10 +22,10 @@ const when = (iso: string) => {
   return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-const title = (no: number, slot: Slot) => `No.${no}「${slot.memo || 'メモなし'}」（${when(slot.savedAt)} セーブ）`;
+const title = (no: number, slot: Slot) => `No.${no}〔${MODE_LABEL[slot.mode]}〕「${slot.memo || 'メモなし'}」（${when(slot.savedAt)} セーブ）`;
 
 /** Five save slots: put the working book aside under a memo and bring it back later. */
-export function SaveSlots({ book, slots, onSlots, onLoad, onMessage }: Props) {
+export function SaveSlots({ mode, book, slots, onSlots, onLoad, onMessage }: Props) {
   // The slot whose memo is being typed before saving.
   const [editing, setEditing] = useState<{ index: number; memo: string } | null>(null);
 
@@ -32,15 +36,15 @@ export function SaveSlots({ book, slots, onSlots, onLoad, onMessage }: Props) {
     const { index, memo } = editing;
     const old = slots[index];
     if (old && !window.confirm(`${title(index + 1, old)}を、現在のデータで上書きします。元のセーブデータは失われます。よろしいですか？`)) return;
-    put(index, { memo: memo.trim(), savedAt: new Date().toISOString(), book });
+    put(index, { mode, memo: memo.trim(), savedAt: new Date().toISOString(), book });
     setEditing(null);
-    onMessage(`No.${index + 1} に現在のデータ（仕訳${book.journals.length}件）をセーブしました`);
+    onMessage(`No.${index + 1} に${MODE_LABEL[mode]}モードの現在のデータ（仕訳${book.journals.length}件）をセーブしました`);
   };
 
   const load = (index: number, slot: Slot) => {
-    const message = `現在のデータ（仕訳${book.journals.length}件）を ${title(index + 1, slot)}で置き換えます。セーブしていない現在のデータは失われます。よろしいですか？`;
+    const message = `${title(index + 1, slot)}をロードします。セーブしていない分は失われます。\n${replaceWarning(slot.mode, mode)}`;
     if (!window.confirm(message)) return;
-    onLoad(slot.book);
+    onLoad(slot.mode, slot.book);
     onMessage(`No.${index + 1}「${slot.memo || 'メモなし'}」をロードしました`);
   };
 
@@ -97,7 +101,10 @@ export function SaveSlots({ book, slots, onSlots, onLoad, onMessage }: Props) {
           ) : (
             <tr key={i} className={slot ? undefined : 'is-empty'}>
               <td className="no">{i + 1}</td>
-              <td className="memo" title={slot?.memo}>{slot ? slot.memo || 'メモなし' : '（空き）'}</td>
+              <td className="memo" title={slot?.memo}>
+                {slot && <span className={`mode-tag mode-tag--${slot.mode}`}>{MODE_LABEL[slot.mode]}</span>}
+                {slot ? slot.memo || 'メモなし' : '（空き）'}
+              </td>
               <td className="when">{slot && when(slot.savedAt)}</td>
               <td className="num">{slot && `${slot.book.journals.length}件`}</td>
               <td className="ops">

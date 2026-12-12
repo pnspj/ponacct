@@ -1,11 +1,13 @@
 // A ready-made book for trying the reports without typing every entry.
 
-import { bookReducer, parseOpening, presetBook } from './book';
+import { bookReducer, parseOpening, parseTrial, presetBook } from './book';
 import type { CategoryKey } from './categories';
-import { newAccountId, newJournalId, type Book } from './types';
+import { newAccountId, newJournalId, type Book, type Mode } from './types';
 
 export interface Sample {
   readonly key: string;
+  /** The mode the sample belongs to; loading it switches there. */
+  readonly mode: Mode;
   readonly label: string;
   readonly description: string;
   readonly book: () => Book;
@@ -20,17 +22,21 @@ type Line =
   | { readonly debits: Side; readonly credits: Side; readonly description: string };
 
 interface Spec {
+  readonly mode: Mode;
   /** Accounts added to the preset, at the end of their category. */
   readonly accounts: readonly (readonly [CategoryKey, string])[];
-  /** Opening balances, home-side positive: the debit side holds assets, the credit side liabilities and equity. */
-  readonly opening: { readonly debits: Side; readonly credits: Side };
+  /**
+   * Normal mode: opening balances, home-side positive (debit side assets, credit side liabilities and equity).
+   * Closing mode: the 前T/B in exam order, each row on the side it is printed (positive amounts).
+   */
+  readonly opening: { readonly debits: Side; readonly credits: Side } | { readonly trial: readonly (readonly ['debit' | 'credit', string, number])[] };
   readonly lines: readonly Line[];
 }
 
 const build = (spec: Spec): Book => {
   const withAccounts = spec.accounts.reduce(
     (b, [category, name]) => bookReducer(b, { type: 'account/add', id: newAccountId(), name, category }),
-    presetBook(),
+    presetBook(spec.mode),
   );
   const id = (name: string) => {
     const a = withAccounts.accounts.find((x) => x.name === name);
@@ -40,7 +46,17 @@ const build = (spec: Spec): Book => {
   const side = (s: Side) => s.map(([name, amount]) => ({ accountId: id(name), amount }));
   const draft = (s: Side) => s.map(([name, amount]) => ({ accountId: id(name), amount: String(amount) }));
   // Through the form's own rules, so a sample can never hold an unbalanced opening.
-  const opening = parseOpening(withAccounts, { debits: draft(spec.opening.debits), credits: draft(spec.opening.credits) });
+  const opening =
+    'trial' in spec.opening
+      ? parseTrial(
+          withAccounts,
+          spec.opening.trial.map(([side, name, amount]) => ({
+            accountId: id(name),
+            debit: side === 'debit' ? String(amount) : '',
+            credit: side === 'credit' ? String(amount) : '',
+          })),
+        )
+      : parseOpening(withAccounts, { debits: draft(spec.opening.debits), credits: draft(spec.opening.credits) });
   if (!opening.ok) throw new Error(`Invalid sample opening: ${opening.error}`);
   return {
     accounts: withAccounts.accounts,
@@ -60,6 +76,7 @@ const build = (spec: Spec): Book => {
  * withheld tax collected and paid, and every kind of entry from single to three-line compound.
  */
 const SHOP: Spec = {
+  mode: 'normal',
   accounts: [['asset', '減価償却累計額']],
   opening: {
     debits: [
@@ -102,11 +119,71 @@ const SHOP: Spec = {
   ],
 };
 
+/**
+ * A year-end adjustment problem in the style of 簿記3級 第3問 (original figures): a 23-row 前T/B and
+ * eight adjustments — cost of sales, allowance, depreciation, unused stamps, prepaid rent, accrued interest,
+ * unearned commission and income taxes. Net income comes to 259,700.
+ */
+const CLOSING: Spec = {
+  mode: 'closing',
+  accounts: [],
+  opening: {
+    trial: [
+      ['debit', '現金', 186_000],
+      ['debit', '当座預金', 1_780_000],
+      ['debit', '売掛金', 900_000],
+      ['credit', '貸倒引当金', 9_000],
+      ['debit', '繰越商品', 320_000],
+      ['debit', '仮払法人税等', 60_000],
+      ['debit', '備品', 1_200_000],
+      ['credit', '減価償却累計額', 450_000],
+      ['credit', '買掛金', 620_000],
+      ['credit', '借入金', 600_000],
+      ['credit', '資本金', 2_000_000],
+      ['credit', '繰越利益剰余金', 396_000],
+      ['credit', '売上', 7_250_000],
+      ['credit', '受取手数料', 84_000],
+      ['debit', '仕入', 4_200_000],
+      ['debit', '給料', 1_680_000],
+      ['debit', '支払家賃', 660_000],
+      ['debit', '保険料', 72_000],
+      ['debit', '通信費', 96_000],
+      ['debit', '水道光熱費', 138_000],
+      ['debit', '消耗品費', 54_000],
+      ['debit', '租税公課', 45_000],
+      ['debit', '支払利息', 18_000],
+    ],
+  },
+  lines: [
+    ['仕入', '繰越商品', 320_000, '期首商品棚卸高を仕入勘定へ振り替え'],
+    ['繰越商品', '仕入', 380_000, '期末商品棚卸高 380,000円を繰越商品勘定へ'],
+    ['貸倒引当金繰入', '貸倒引当金', 9_000, '売掛金の期末残高に2%の貸倒引当金（差額補充法）'],
+    ['減価償却費', '減価償却累計額', 150_000, '備品の減価償却（定額法、耐用年数8年、残存価額ゼロ）'],
+    ['貯蔵品', '租税公課', 7_000, '収入印紙の未使用分'],
+    ['前払費用', '支払家賃', 110_000, '支払家賃のうち次期分'],
+    ['支払利息', '未払費用', 6_000, '借入金の利息の未払分'],
+    ['受取手数料', '前受収益', 12_000, '受取手数料のうち次期分'],
+    {
+      debits: [['法人税等', 111_300]],
+      credits: [['仮払法人税等', 60_000], ['未払法人税等', 51_300]],
+      description: '法人税等 111,300円を計上、中間納付額を差し引く',
+    },
+  ],
+};
+
 export const SAMPLES: readonly Sample[] = [
   {
     key: 'shop',
+    mode: 'normal',
     label: '雑貨店の1か月（2期目）',
     description: '開始残高・複合仕訳などを含む21件の仕訳データです。',
     book: () => build(SHOP),
+  },
+  {
+    key: 'closing',
+    mode: 'closing',
+    label: '商品販売業の決算整理',
+    description: '前T/B 23行と、売上原価・貸倒引当金・減価償却・経過勘定・法人税等など8項目の決算整理仕訳です。',
+    book: () => build(CLOSING),
   },
 ];

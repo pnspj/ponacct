@@ -58,3 +58,13 @@ export interface Book {
   readonly journals: readonly JournalEntry[];
   readonly opening: readonly OpeningLine[];
 }
+
+/**
+ * Two independent workspaces. 通常 (normal): opening balances plus the period's entries.
+ * 決算整理 (closing): a pre-adjustment trial balance plus adjusting entries. Each keeps its own Book.
+ * In closing mode `Book.opening` holds the trial balance (any category, home-side positive), so every
+ * balance-based report works unchanged.
+ */
+export const MODES = ['normal', 'closing'] as const;
+export type Mode = (typeof MODES)[number];
+export const MODE_LABEL: Record<Mode, string> = { normal: '通常', closing: '決算整理' };

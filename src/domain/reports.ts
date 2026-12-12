@@ -2,7 +2,7 @@
 // balance → income statement → balance sheet. Each is a fold over postings.
 
 import { CATEGORIES, CATEGORY, OPPOSITE, type CategoryKey, type Side } from './categories';
-import { accountMap, accountsIn, postingsOf, summarize, type CategorySummary } from './ledger';
+import { accountMap, accountsIn, balances, debitPositive, postings, postingsOf, summarize, type CategorySummary } from './ledger';
 import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalId } from './types';
 
 /** Journal numbers are 1-based positions in entry order; they stand in for dates. */
@@ -188,3 +188,150 @@ export function balanceSheet(book: Book): BalanceSheet {
 
 /** Where net income goes on the income statement: the debit side for a profit, credit for a loss. */
 export const netIncomeSide = (netIncome: number): Side => (netIncome >= 0 ? 'debit' : 'credit');
+
+// ---------- Closing mode: 前T/B, 後T/B, 精算表 ----------
+
+/** An amount split onto its side; at most one of the two is non-zero for a balance. */
+export interface AmountPair {
+  readonly debit: number;
+  readonly credit: number;
+}
+
+const pairOf = (debitMinusCredit: number): AmountPair => ({
+  debit: Math.max(debitMinusCredit, 0),
+  credit: Math.max(-debitMinusCredit, 0),
+});
+
+const sumPairs = (pairs: readonly AmountPair[]): AmountPair => ({
+  debit: pairs.reduce((s, p) => s + p.debit, 0),
+  credit: pairs.reduce((s, p) => s + p.credit, 0),
+});
+
+/** Debit-positive 前T/B amount per account. */
+const preAmounts = (book: Book): Map<AccountId, number> => {
+  const byId = accountMap(book);
+  return new Map(
+    book.opening.flatMap((o) => {
+      const a = byId.get(o.accountId);
+      return a ? [[o.accountId, debitPositive(a.category, o.amount)] as const] : [];
+    }),
+  );
+};
+
+/** Report order in closing mode: the 前T/B rows as entered, then accounts only the adjusting entries use. */
+export function closingAccounts(book: Book): Account[] {
+  const byId = accountMap(book);
+  const pre = book.opening.flatMap((o) => byId.get(o.accountId) ?? []);
+  const seen = new Set<string>(pre.map((a) => a.id));
+  return [...pre, ...usedAccounts(book).filter((a) => !seen.has(a.id))];
+}
+
+export interface PairRow extends AmountPair {
+  readonly account: Account;
+}
+
+export interface PreTrial {
+  readonly rows: readonly PairRow[];
+  readonly total: AmountPair;
+}
+
+/** 決算整理前残高試算表: the trial balance as entered, untouched by the adjusting entries. */
+export function preTrial(book: Book): PreTrial {
+  const pre = preAmounts(book);
+  const byId = accountMap(book);
+  const rows = book.opening.flatMap((o) => {
+    const account = byId.get(o.accountId);
+    return account ? [{ account, ...pairOf(pre.get(o.accountId)!) }] : [];
+  });
+  return { rows, total: sumPairs(rows) };
+}
+
+export interface PostTrialRow extends PairRow {
+  readonly before: AmountPair;
+  /** In the 前T/B with a different amount, or not in it at all. */
+  readonly changed: boolean;
+  /** First appears with the adjusting entries. */
+  readonly added: boolean;
+}
+
+export interface PostTrial {
+  readonly rows: readonly PostTrialRow[];
+  readonly total: AmountPair;
+}
+
+/** 決算整理後残高試算表: 前T/B plus the adjusting entries, with what changed marked. */
+export function postTrial(book: Book): PostTrial {
+  const pre = preAmounts(book);
+  const bal = balances(book);
+  const rows = closingAccounts(book).map((account): PostTrialRow => {
+    const after = debitPositive(account.category, bal.get(account.id) ?? 0);
+    const before = pre.get(account.id);
+    return {
+      account,
+      ...pairOf(after),
+      before: pairOf(before ?? 0),
+      changed: before !== after,
+      added: before === undefined,
+    };
+  });
+  return { rows, total: sumPairs(rows) };
+}
+
+export interface WorksheetRow {
+  readonly account: Account;
+  /** 試算表欄: the 前T/B. */
+  readonly trial: AmountPair;
+  /** 修正記入欄: what the adjusting entries posted to each side (gross, not netted). */
+  readonly adjust: AmountPair;
+  /** 損益計算書欄 / 貸借対照表欄: the adjusted balance, in the column of its statement. */
+  readonly pl: AmountPair;
+  readonly bs: AmountPair;
+}
+
+export interface Worksheet {
+  readonly rows: readonly WorksheetRow[];
+  /** Revenue minus expense; negative is a net loss. */
+  readonly netIncome: number;
+  /** Column totals; pl and bs include the net income line, so each pair balances. */
+  readonly total: { readonly trial: AmountPair; readonly adjust: AmountPair; readonly pl: AmountPair; readonly bs: AmountPair };
+}
+
+const ZERO: AmountPair = { debit: 0, credit: 0 };
+
+/** 精算表: 試算表 → 修正記入 → 損益計算書 / 貸借対照表, with net income balancing the last two. */
+export function worksheet(book: Book): Worksheet {
+  const pre = preAmounts(book);
+  const bal = balances(book);
+  const adjust = new Map<string, { debit: number; credit: number }>();
+  for (const p of postings(book)) {
+    const a = adjust.get(p.accountId) ?? { debit: 0, credit: 0 };
+    a[p.side] += p.amount;
+    adjust.set(p.accountId, a);
+  }
+  const rows = closingAccounts(book).map((account): WorksheetRow => {
+    const after = pairOf(debitPositive(account.category, bal.get(account.id) ?? 0));
+    const onPL = CATEGORY[account.category].statement === 'PL';
+    return {
+      account,
+      trial: pairOf(pre.get(account.id) ?? 0),
+      adjust: adjust.get(account.id) ?? ZERO,
+      pl: onPL ? after : ZERO,
+      bs: onPL ? ZERO : after,
+    };
+  });
+  const pl = sumPairs(rows.map((r) => r.pl));
+  const bs = sumPairs(rows.map((r) => r.bs));
+  const netIncome = pl.credit - pl.debit;
+  // A profit sits on the P/L debit side and the B/S credit side; a loss the other way round.
+  const line = pairOf(netIncome);
+  return {
+    rows,
+    netIncome,
+    total: {
+      trial: sumPairs(rows.map((r) => r.trial)),
+      adjust: sumPairs(rows.map((r) => r.adjust)),
+      pl: { debit: pl.debit + line.debit, credit: pl.credit + line.credit },
+      bs: { debit: bs.debit + line.credit, credit: bs.credit + line.debit },
+    },
+  };
+}

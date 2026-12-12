@@ -1,8 +1,8 @@
 // All changes to a Book go through this reducer, so they stay pure and testable.
 
-import { CATEGORIES, type CategoryKey, type Side } from './categories';
-import { accountsIn, isAccountUsed, linesTotal, OPENING_CATEGORIES } from './ledger';
-import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId, type JournalLine, type OpeningLine } from './types';
+import { CATEGORIES, CATEGORY, type CategoryKey, type Side } from './categories';
+import { accountsIn, debitPositive, isAccountUsed, linesTotal, OPENING_CATEGORIES } from './ledger';
+import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId, type JournalLine, type Mode, type OpeningLine } from './types';
 
 const PRESET: Record<CategoryKey, readonly string[]> = {
   asset: ['現金', '普通預金', '売掛金', '商品', '前払費用', '備品'],
@@ -13,12 +13,34 @@ const PRESET: Record<CategoryKey, readonly string[]> = {
   expense: ['仕入', '給料', '旅費交通費', '通信費', '消耗品費', '水道光熱費', '支払家賃', '支払利息'],
 };
 
-/** The initial chart of accounts. Ids acc_1..acc_25 match data saved by v0.1. */
-export function presetBook(): Book {
+/**
+ * Closing mode starts with the accounts a year-end adjustment problem usually needs.
+ * 商品 becomes 繰越商品 (same id); accounts shared with the normal preset keep their ids, so
+ * 繰越利益剰余金 stays acc_13, and the rest get acc_c1, acc_c2, … in this order.
+ */
+const CLOSING_PRESET: Record<CategoryKey, readonly string[]> = {
+  asset: ['現金', '当座預金', '普通預金', '売掛金', '貸倒引当金', '繰越商品', '貯蔵品', '前払費用', '未収収益', '仮払法人税等', '備品', '減価償却累計額'],
+  liability: ['買掛金', '未払金', '借入金', '前受金', '預り金', '未払費用', '前受収益', '未払法人税等'],
+  equity: ['資本金', '繰越利益剰余金'],
+  revenue: ['売上', '受取利息', '受取手数料', '雑収入'],
+  expense: ['仕入', '給料', '旅費交通費', '通信費', '消耗品費', '水道光熱費', '支払家賃', '保険料', '租税公課', '支払利息', '減価償却費', '貸倒引当金繰入', '法人税等'],
+};
+
+/** The initial chart of accounts. In normal mode ids acc_1..acc_25 match data saved by v0.1. */
+export function presetBook(mode: Mode = 'normal'): Book {
   let n = 0;
+  const normalIds = new Map(CATEGORIES.flatMap(({ key }) => PRESET[key].map((name) => [name, `acc_${++n}` as AccountId] as const)));
+  normalIds.set('繰越商品', normalIds.get('商品')!);
+  let extra = 0;
+  const preset = mode === 'normal' ? PRESET : CLOSING_PRESET;
   return {
     accounts: CATEGORIES.flatMap(({ key }) =>
-      PRESET[key].map((name, i) => ({ id: `acc_${++n}` as AccountId, name, category: key, order: i + 1 })),
+      preset[key].map((name, i) => ({
+        id: normalIds.get(name) ?? (`acc_c${++extra}` as AccountId),
+        name,
+        category: key,
+        order: i + 1,
+      })),
     ),
     journals: [],
     opening: [],
@@ -153,17 +175,30 @@ export const OPENING_ERROR = {
 export const openingSide = (category: CategoryKey): Side | null =>
   OPENING_CATEGORIES.debit.includes(category) ? 'debit' : OPENING_CATEGORIES.credit.includes(category) ? 'credit' : null;
 
-/** The rules opening balances obey, for form input and stored data alike. Null when they do. */
-export function openingError(accounts: ReadonlyMap<string, Account>, lines: readonly { accountId: string; amount: number }[]): string | null {
-  const sides = lines.map((l) => {
-    const a = accounts.get(l.accountId);
-    return a ? openingSide(a.category) : null;
-  });
-  if (sides.some((s) => s === null)) return OPENING_ERROR.account;
-  if (lines.some((l) => !Number.isInteger(l.amount) || l.amount === 0)) return OPENING_ERROR.amount;
-  if (new Set(lines.map((l) => l.accountId)).size !== lines.length) return OPENING_ERROR.duplicate;
-  const sum = (side: Side) => linesTotal(lines.filter((_, i) => sides[i] === side));
-  if (sum('debit') !== sum('credit')) return OPENING_ERROR.unbalanced;
+export const TRIAL_ERROR = {
+  account: '金額を入れた行の科目を選択してください',
+  amount: '金額は1以上の整数で入力してください',
+  bothSides: '1つの行には借方か貸方のどちらか一方だけ入力してください',
+  duplicate: '同じ科目は1回だけ指定できます',
+  unbalanced: '借方合計と貸方合計が一致しません',
+} as const;
+
+/**
+ * The rules the starting balances obey, for form input and stored data alike. Null when they do.
+ * Normal mode (開始残高) takes B/S accounts only; closing mode (前T/B) takes any account.
+ * Either way the amounts are home-side positive and must balance.
+ */
+export function openingError(
+  accounts: ReadonlyMap<string, Account>,
+  lines: readonly { accountId: string; amount: number }[],
+  mode: Mode = 'normal',
+): string | null {
+  const messages = mode === 'normal' ? OPENING_ERROR : TRIAL_ERROR;
+  const found = lines.map((l) => accounts.get(l.accountId));
+  if (found.some((a) => !a || (mode === 'normal' && openingSide(a.category) === null))) return messages.account;
+  if (lines.some((l) => !Number.isInteger(l.amount) || l.amount === 0)) return messages.amount;
+  if (new Set(lines.map((l) => l.accountId)).size !== lines.length) return messages.duplicate;
+  if (lines.reduce((s, l, i) => s + debitPositive(found[i]!.category, l.amount), 0) !== 0) return messages.unbalanced;
   return null;
 }
 
@@ -184,4 +219,34 @@ export function parseOpening(book: Book, draft: OpeningDraft): OpeningResult {
   const all = [...lines(draft.debits, 'debit'), ...lines(draft.credits, 'credit')];
   const error = openingError(byId, all);
   return error ? { ok: false, error } : { ok: true, lines: all };
+}
+
+// ---------- Pre-adjustment trial balance (前T/B, closing mode) ----------
+
+/** One row of the 前T/B form: an amount on at most one side. Blank rows are ignored. */
+export interface TrialDraftRow {
+  readonly accountId: string;
+  readonly debit: string;
+  readonly credit: string;
+}
+
+/** Parse the 前T/B form into opening lines (home-side positive), keeping the row order. */
+export function parseTrial(book: Book, rows: readonly TrialDraftRow[]): OpeningResult {
+  const byId = new Map(book.accounts.map((a) => [a.id as string, a]));
+  const filled = rows.filter((r) => r.accountId !== '' || r.debit.trim() !== '' || r.credit.trim() !== '');
+  if (filled.some((r) => r.debit.trim() !== '' && r.credit.trim() !== '')) return { ok: false, error: TRIAL_ERROR.bothSides };
+  if (filled.some((r) => !byId.has(r.accountId))) return { ok: false, error: TRIAL_ERROR.account };
+  const amounts = filled.map((r) => {
+    const side: Side = r.credit.trim() !== '' ? 'credit' : 'debit';
+    const text = (side === 'debit' ? r.debit : r.credit).trim();
+    return { side, amount: text === '' ? NaN : Number(text) };
+  });
+  if (amounts.some((a) => !Number.isInteger(a.amount) || a.amount < 1)) return { ok: false, error: TRIAL_ERROR.amount };
+  const lines: OpeningLine[] = filled.map((r, i) => {
+    const { side, amount } = amounts[i]!;
+    const home = CATEGORY[byId.get(r.accountId)!.category].home;
+    return { accountId: r.accountId as AccountId, amount: side === home ? amount : -amount };
+  });
+  const error = openingError(byId, lines, 'closing');
+  return error ? { ok: false, error } : { ok: true, lines };
 }

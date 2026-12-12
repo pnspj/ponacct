@@ -1,7 +1,7 @@
 // Derived views of a Book. Every report (balances today; general ledger, trial
 // balance and financial statements later) is a fold over `postings`.
 
-import { BOX_COLUMNS, effect, type CategoryKey, type Side } from './categories';
+import { BOX_COLUMNS, CATEGORY, effect, type CategoryKey, type Side } from './categories';
 import type { Account, AccountId, Book, JournalEntry, JournalId } from './types';
 
 /** Categories an opening balance may use, by the side it lands on (B/S only). */
@@ -25,6 +25,10 @@ export const postingsOf = (j: JournalEntry): Posting[] => [
 
 /** More than one line on either side. */
 export const isCompound = (j: JournalEntry): boolean => j.debits.length > 1 || j.credits.length > 1;
+
+/** A home-side-positive amount turned debit-positive (credit balances negative). */
+export const debitPositive = (category: CategoryKey, homeAmount: number): number =>
+  CATEGORY[category].home === 'debit' ? homeAmount : -homeAmount;
 
 export const linesTotal = (lines: readonly { readonly amount: number }[]): number =>
   lines.reduce((s, l) => s + l.amount, 0);

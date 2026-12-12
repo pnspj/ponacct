@@ -5,13 +5,29 @@ import { z } from 'zod';
 import { entryError, openingError } from './book';
 import { CATEGORY_KEYS } from './categories';
 import { accountsIn } from './ledger';
-import { RETAINED_EARNINGS_ID, RETAINED_EARNINGS_NAME, type Account, type AccountId, type Book, type JournalEntry, type OpeningLine } from './types';
+import { MODES, RETAINED_EARNINGS_ID, RETAINED_EARNINGS_NAME, type Account, type AccountId, type Book, type JournalEntry, type Mode, type OpeningLine } from './types';
 
-export const STORAGE_KEY = 'ponacct:v1';
+/** Each mode's working book lives under its own key; normal mode keeps the v0.1 key. */
+export const STORAGE_KEYS: Record<Mode, string> = { normal: 'ponacct:v1', closing: 'ponacct:closing' };
+/** The mode the app was last in. */
+export const MODE_KEY = 'ponacct:mode';
 
-/** Result-pane pages, in the order the books are made. */
-export const PAGE_KEYS = ['balance', 'ledger', 'trial', 'pl', 'bs'] as const;
+/** Every result-pane page; each mode offers some of them (MODE_PAGES). */
+export const PAGE_KEYS = ['balance', 'ledger', 'trial', 'pretrial', 'posttrial', 'worksheet', 'pl', 'bs'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
+
+/** A mode's pages: overview pages set apart, then the main flow in the order the books are made. */
+export const MODE_PAGES: Record<Mode, { readonly extra: readonly PageKey[]; readonly flow: readonly PageKey[] }> = {
+  normal: { extra: ['balance'], flow: ['ledger', 'trial', 'pl', 'bs'] },
+  closing: { extra: ['balance', 'ledger'], flow: ['pretrial', 'posttrial', 'worksheet', 'pl', 'bs'] },
+};
+
+/** Paging order: overview pages first, then the flow. */
+export const pagesOf = (mode: Mode): readonly PageKey[] => [...MODE_PAGES[mode].extra, ...MODE_PAGES[mode].flow];
+
+/** What the left pane shows in closing mode: the adjusting entries, or the 前T/B to compare against. */
+export const LEFT_PANES = ['journal', 'pretrial'] as const;
+export type LeftPane = (typeof LEFT_PANES)[number];
 
 /** Screen state kept across reloads (not exported with the book). */
 export interface View {
@@ -24,6 +40,8 @@ export interface View {
   readonly compoundForm: boolean;
   /** General-ledger layout: 標準式 (T account) or 残高式 (running balance). */
   readonly ledgerStyle: LedgerStyle;
+  /** Closing mode only: what the left pane shows. */
+  readonly leftPane: LeftPane;
 }
 
 export const LEDGER_STYLES = ['standard', 'balance'] as const;
@@ -36,7 +54,11 @@ export const DEFAULT_VIEW: View = {
   compoundForm: false,
   // 標準式 is what bookkeeping exams draw.
   ledgerStyle: 'standard',
+  leftPane: 'journal',
 };
+
+/** Closing mode opens on the 前T/B, the starting point of the problem. */
+export const defaultView = (mode: Mode): View => (mode === 'normal' ? DEFAULT_VIEW : { ...DEFAULT_VIEW, page: 'pretrial' });
 
 export interface Saved {
   readonly book: Book;
@@ -89,6 +111,7 @@ const viewSchema = z.object({
   historyNewestFirst: z.boolean().catch(DEFAULT_VIEW.historyNewestFirst),
   compoundForm: z.boolean().catch(DEFAULT_VIEW.compoundForm),
   ledgerStyle: z.enum(LEDGER_STYLES).catch(DEFAULT_VIEW.ledgerStyle),
+  leftPane: z.enum(LEFT_PANES).catch(DEFAULT_VIEW.leftPane),
 });
 
 const openingSchema = z.array(z.object({ accountId: z.string(), amount: z.number() }));
@@ -109,7 +132,8 @@ const keepValid = <T>(schema: z.ZodType<T>, items: readonly unknown[]): T[] =>
     return r.success ? [r.data] : [];
   });
 
-export function parseSaved(raw: unknown): Saved | null {
+/** A saved book of the given mode; the mode decides which accounts the starting balances may use and which pages exist. */
+export function parseSaved(raw: unknown, mode: Mode = 'normal'): Saved | null {
   const top = savedSchema.safeParse(raw);
   if (!top.success) return null;
   const accounts: Account[] = withRetainedEarnings(
@@ -123,14 +147,16 @@ export function parseSaved(raw: unknown): Saved | null {
   // All or nothing: dropping single lines would leave the opening balance unbalanced.
   const o = openingSchema.safeParse(top.data.opening);
   const opening: OpeningLine[] =
-    o.success && openingError(new Map(accounts.map((a) => [a.id, a])), o.data) === null ? (o.data as OpeningLine[]) : [];
+    o.success && openingError(new Map(accounts.map((a) => [a.id, a])), o.data, mode) === null ? (o.data as OpeningLine[]) : [];
   const v = viewSchema.safeParse(top.data.view);
+  const fallback = defaultView(mode);
   const view: View = v.success
     ? {
         ...v.data,
+        page: pagesOf(mode).includes(v.data.page) ? v.data.page : fallback.page,
         ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null,
       }
-    : DEFAULT_VIEW;
+    : fallback;
   return { book: { accounts, journals, opening }, view };
 }
 
@@ -146,6 +172,7 @@ export const SLOT_COUNT = 5;
 
 /** A book put aside under a memo, to switch between pieces of work. */
 export interface Slot {
+  readonly mode: Mode;
   readonly memo: string;
   /** ISO 8601. */
   readonly savedAt: string;
@@ -158,6 +185,8 @@ export type Slots = readonly (Slot | null)[];
 export const EMPTY_SLOTS: Slots = Array<null>(SLOT_COUNT).fill(null);
 
 const slotSchema = z.object({
+  // Slots from before the closing mode (v0.9) are normal-mode books.
+  mode: z.enum(MODES).catch('normal'),
   memo: z.string().catch(''),
   savedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s))),
   book: z.unknown(),
@@ -168,13 +197,13 @@ export function parseSlots(raw: unknown): Slots {
   const items = Array.isArray(raw) ? raw : [];
   return EMPTY_SLOTS.map((_, i) => {
     const r = slotSchema.safeParse(items[i]);
-    const book = r.success ? parseSaved(r.data.book)?.book : undefined;
-    return r.success && book ? { memo: r.data.memo, savedAt: r.data.savedAt, book } : null;
+    const book = r.success ? parseSaved(r.data.book, r.data.mode)?.book : undefined;
+    return r.success && book ? { mode: r.data.mode, memo: r.data.memo, savedAt: r.data.savedAt, book } : null;
   });
 }
 
 const bookJson = (book: Book) => ({ accounts: book.accounts, journals: book.journals, opening: book.opening });
-const slotsJson = (slots: Slots) => slots.map((s) => s && { memo: s.memo, savedAt: s.savedAt, book: bookJson(s.book) });
+const slotsJson = (slots: Slots) => slots.map((s) => s && { mode: s.mode, memo: s.memo, savedAt: s.savedAt, book: bookJson(s.book) });
 
 export function loadSlots(storage: Pick<Storage, 'getItem'>): Slots {
   try {
@@ -195,45 +224,92 @@ export function saveSlots(storage: Pick<Storage, 'setItem'>, slots: Slots): void
 
 // ---------- Export file ----------
 
+/** Both modes' working books and the mode in use. */
+export interface Workspace {
+  readonly mode: Mode;
+  readonly books: Readonly<Record<Mode, Book>>;
+}
+
 /**
- * Export file: the working book in the saved layout (so it reads back through the same checks) plus the save slots.
- * Version 1 files (before save slots) are the same without `version` and `slots`.
+ * Export file, version 3: both modes' books in the saved layout (so they read back through the same checks),
+ * the mode in use and the save slots. Version 2 had one book at the top level plus slots; version 1 had no slots.
  */
-export const exportFile = (book: Book, slots: Slots): string =>
-  JSON.stringify({ app: 'ponacct', version: 2, ...bookJson(book), slots: slotsJson(slots) }, null, 2);
+export const exportFile = (ws: Workspace, slots: Slots): string =>
+  JSON.stringify(
+    {
+      app: 'ponacct',
+      version: 3,
+      mode: ws.mode,
+      books: { normal: bookJson(ws.books.normal), closing: bookJson(ws.books.closing) },
+      slots: slotsJson(slots),
+    },
+    null,
+    2,
+  );
 
 export interface Imported {
-  readonly book: Book;
+  /** A version 1–2 file has only a normal-mode book; the closing-mode book in the browser is kept. */
+  readonly books: { readonly normal: Book; readonly closing?: Book };
+  /** The mode to switch to; null for files from before the closing mode. */
+  readonly mode: Mode | null;
   /** Null for a file without save slots (version 1): the slots in the browser are kept. */
   readonly slots: Slots | null;
 }
 
-/** Parse an export file. Null when it is not JSON or has no accounts/journals arrays; files without `opening` have none. */
+const v3Schema = z.object({
+  version: z.literal(3),
+  mode: z.enum(MODES).catch('normal'),
+  books: z.object({ normal: z.unknown(), closing: z.unknown() }),
+});
+
+/** Parse an export file. Null when it is not JSON or a book has no accounts/journals arrays. */
 export function importFile(text: string): Imported | null {
   try {
     const raw: unknown = JSON.parse(text);
-    const book = parseSaved(raw)?.book;
-    if (!book) return null;
     const slots = typeof raw === 'object' && raw !== null && 'slots' in raw ? parseSlots(raw.slots) : null;
-    return { book, slots };
+    const v3 = v3Schema.safeParse(raw);
+    if (v3.success) {
+      const normal = parseSaved(v3.data.books.normal, 'normal')?.book;
+      const closing = parseSaved(v3.data.books.closing, 'closing')?.book;
+      return normal && closing ? { books: { normal, closing }, mode: v3.data.mode, slots } : null;
+    }
+    const book = parseSaved(raw)?.book;
+    return book ? { books: { normal: book }, mode: null, slots } : null;
   } catch {
     return null;
   }
 }
 
-export function loadSaved(storage: Pick<Storage, 'getItem'>): Saved | null {
+export function loadSaved(storage: Pick<Storage, 'getItem'>, mode: Mode = 'normal'): Saved | null {
   try {
-    const text = storage.getItem(STORAGE_KEY);
-    return text == null ? null : parseSaved(JSON.parse(text));
+    const text = storage.getItem(STORAGE_KEYS[mode]);
+    return text == null ? null : parseSaved(JSON.parse(text), mode);
   } catch {
     return null;
   }
 }
 
-export function save(storage: Pick<Storage, 'setItem'>, saved: Saved): void {
+export function save(storage: Pick<Storage, 'setItem'>, saved: Saved, mode: Mode = 'normal'): void {
   try {
-    storage.setItem(STORAGE_KEY, serialize(saved));
+    storage.setItem(STORAGE_KEYS[mode], serialize(saved));
   } catch {
     // Storage unavailable or full: keep running in memory.
+  }
+}
+
+export function loadMode(storage: Pick<Storage, 'getItem'>): Mode {
+  try {
+    const m = storage.getItem(MODE_KEY);
+    return (MODES as readonly (string | null)[]).includes(m) ? (m as Mode) : 'normal';
+  } catch {
+    return 'normal';
+  }
+}
+
+export function saveMode(storage: Pick<Storage, 'setItem'>, mode: Mode): void {
+  try {
+    storage.setItem(MODE_KEY, mode);
+  } catch {
+    // Storage unavailable: keep running in memory.
   }
 }

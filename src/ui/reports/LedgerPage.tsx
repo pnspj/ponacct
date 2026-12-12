@@ -6,6 +6,7 @@ import { LEDGER_STYLES, type LedgerStyle } from '../../domain/storage';
 import type { AccountId, Book } from '../../domain/types';
 import { yen } from '../format';
 import { AccountPicker } from '../AccountPicker';
+import { useMode } from '../mode';
 import { Pager } from '../Pager';
 import { AccountLink } from './AccountLink';
 
@@ -28,6 +29,7 @@ export function resolveLedgerAccount(book: Book, id: AccountId | null): AccountI
 }
 
 export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props) {
+  const mode = useMode();
   const all = useMemo(() => CATEGORIES.flatMap((c) => accountsIn(book.accounts, c.key)), [book.accounts]);
   const used = useMemo(() => new Set<string>(usedAccounts(book).map((a) => a.id)), [book]);
   const current = resolveLedgerAccount(book, accountId);
@@ -42,11 +44,14 @@ export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props
 
   if (!ledger) return <p className="empty">勘定科目がありません</p>;
   const { account, rows } = ledger;
+  const start = mode === 'normal'
+    ? { label: '前期繰越', hint: '開始残高から繰り越した残高', note: '開始残高は「前期繰越」として先頭に記入します。' }
+    : { label: '決算整理前残高', hint: '前T/Bの残高', note: '前T/Bの残高は「決算整理前残高」として先頭に記入します。' };
 
   // The counter account sits on the opposite side of the same journal entry.
   const counterCell = ({ counter, side }: LedgerRow) =>
     counter === 'opening' ? (
-      <span className="ledger-opening" title="開始残高から繰り越した残高">前期繰越</span>
+      <span className="ledger-opening" title={start.hint}>{start.label}</span>
     ) : counter === 'various' ? (
       <span className="badge badge--plug" title="相手科目が複数あることを表します（勘定科目ではありません）">諸口</span>
     ) : (
@@ -127,7 +132,7 @@ export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props
         </table>
       )}
       <p className="report-note">
-        No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。反対側に科目が複数あるときは「諸口」と表示します。開始残高は「前期繰越」として先頭に記入します。
+        No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。反対側に科目が複数あるときは「諸口」と表示します。{start.note}
       </p>
     </>
   );
