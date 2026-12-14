@@ -16,6 +16,17 @@ export const newJournalId = (): JournalId => `jrn_${crypto.randomUUID()}` as Jou
 export const RETAINED_EARNINGS_ID = 'acc_13' as AccountId;
 export const RETAINED_EARNINGS_NAME = '繰越利益剰余金';
 
+/**
+ * 現金過不足, closing mode only: a suspense account that may hold a balance on either side and should
+ * be cleared by the adjusting entries. Kept as an asset (a credit balance is negative, like a contra
+ * account) so every balance-based report works; the UI draws it as a neutral, non-category badge.
+ */
+export const CASH_OVER_SHORT_ID = 'acc_cash_os' as AccountId;
+export const CASH_OVER_SHORT_NAME = '現金過不足';
+export const isCashOverShort = (id: string): boolean => id === CASH_OVER_SHORT_ID;
+/** 現金, the same id in both presets. In closing mode it heads the assets, with 現金過不足 right after it. */
+export const CASH_ID = 'acc_1' as AccountId;
+
 export interface Account {
   readonly id: AccountId;
   readonly name: string;

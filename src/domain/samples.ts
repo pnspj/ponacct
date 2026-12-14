@@ -120,16 +120,17 @@ const SHOP: Spec = {
 };
 
 /**
- * A year-end adjustment problem in the style of 簿記3級 第3問 (original figures): a 23-row 前T/B and
- * eight adjustments — cost of sales, allowance, depreciation, unused stamps, prepaid rent, accrued interest,
- * unearned commission and income taxes. Net income comes to 259,700.
+ * A year-end adjustment problem in the style of 簿記3級 第3問 (original figures): a 24-row 前T/B and
+ * nine adjustments — cash over/short, cost of sales, allowance, depreciation, unused stamps, prepaid rent,
+ * accrued interest, unearned commission and income taxes. Net income comes to 256,200.
  */
 const CLOSING: Spec = {
   mode: 'closing',
   accounts: [],
   opening: {
     trial: [
-      ['debit', '現金', 186_000],
+      ['debit', '現金', 181_000],
+      ['debit', '現金過不足', 5_000],
       ['debit', '当座預金', 1_780_000],
       ['debit', '売掛金', 900_000],
       ['credit', '貸倒引当金', 9_000],
@@ -155,6 +156,11 @@ const CLOSING: Spec = {
     ],
   },
   lines: [
+    {
+      debits: [['通信費', 3_000], ['雑損', 2_000]],
+      credits: [['現金過不足', 5_000]],
+      description: '現金過不足 5,000円のうち 3,000円は通信費の記入漏れ、残りは原因不明',
+    },
     ['仕入', '繰越商品', 320_000, '期首商品棚卸高を仕入勘定へ振り替え'],
     ['繰越商品', '仕入', 380_000, '期末商品棚卸高 380,000円を繰越商品勘定へ'],
     ['貸倒引当金繰入', '貸倒引当金', 9_000, '売掛金の期末残高に2%の貸倒引当金（差額補充法）'],
@@ -164,9 +170,9 @@ const CLOSING: Spec = {
     ['支払利息', '未払費用', 6_000, '借入金の利息の未払分'],
     ['受取手数料', '前受収益', 12_000, '受取手数料のうち次期分'],
     {
-      debits: [['法人税等', 111_300]],
-      credits: [['仮払法人税等', 60_000], ['未払法人税等', 51_300]],
-      description: '法人税等 111,300円を計上、中間納付額を差し引く',
+      debits: [['法人税等', 109_800]],
+      credits: [['仮払法人税等', 60_000], ['未払法人税等', 49_800]],
+      description: '法人税等 109,800円を計上、中間納付額を差し引く',
     },
   ],
 };
@@ -183,7 +189,7 @@ export const SAMPLES: readonly Sample[] = [
     key: 'closing',
     mode: 'closing',
     label: '商品販売業の決算整理',
-    description: '前T/B 23行と、売上原価・貸倒引当金・減価償却・経過勘定・法人税等など8項目の決算整理仕訳です。',
+    description: '前T/B 24行と、現金過不足・売上原価・貸倒引当金・減価償却・経過勘定・法人税等など9項目の決算整理仕訳です。',
     book: () => build(CLOSING),
   },
 ];

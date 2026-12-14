@@ -58,6 +58,7 @@ export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props
       <AccountLink
         name={counter.name}
         category={counter.category}
+        id={counter.id}
         side={OPPOSITE[side]}
         hint="クリックでこの科目の元帳へ"
         onOpen={() => onAccount(counter.id)}

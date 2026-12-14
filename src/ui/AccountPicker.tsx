@@ -171,7 +171,7 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
         onKeyDown={onTriggerKey}
       >
         {selected ? (
-          <Badge name={selected.name} category={selected.category} {...(side ? { side } : {})} />
+          <Badge name={selected.name} category={selected.category} id={selected.id} {...(side ? { side } : {})} />
         ) : (
           <span className="picker-placeholder">選択</span>
         )}
@@ -214,7 +214,7 @@ export function AccountPicker({ accounts, value, onChange, label, side, onAdd, d
                           onPointerDown={(e) => e.preventDefault()}
                           onClick={() => choose(a.id)}
                         >
-                          <Badge name={a.name} category={a.category} {...(side ? { side } : {})} {...(dim ? { hint: dim } : {})} />
+                          <Badge name={a.name} category={a.category} id={a.id} {...(side ? { side } : {})} {...(dim ? { hint: dim } : {})} />
                         </div>
                       );
                     })}

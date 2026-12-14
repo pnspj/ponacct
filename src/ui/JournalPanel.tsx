@@ -97,7 +97,7 @@ export function JournalPanel({ book, dispatch, view, onView }: Props) {
           }
           const badge = (side: Side, line: JournalLine | undefined) => {
             const acc = line && byId.get(line.accountId);
-            return acc && <Badge name={acc.name} category={acc.category} side={side} />;
+            return acc && <Badge name={acc.name} category={acc.category} id={acc.id} side={side} />;
           };
           const desc = <div className="desc" title={j.description}>{j.description}</div>;
           const ops = (

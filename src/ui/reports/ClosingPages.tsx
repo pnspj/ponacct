@@ -7,6 +7,7 @@ import { yen } from '../format';
 import { useBackdropClose } from '../useBackdropClose';
 import { Badge } from '../Badge';
 import { AccountLink } from './AccountLink';
+import { CashOverShortWarning } from './CashOverShortWarning';
 
 interface Props {
   book: Book;
@@ -19,11 +20,12 @@ const sideOf = (p: AmountPair) => (p.debit > 0 ? 'debit' : p.credit > 0 ? 'credi
 /** The account as a badge on the side of its amount; a link to its ledger when onAccount is given. */
 function Link({ account, pair, onAccount }: { account: Account; pair: AmountPair; onAccount?: (id: AccountId) => void }) {
   const side = sideOf(pair);
-  if (!onAccount) return <Badge name={account.name} category={account.category} {...(side ? { side } : {})} />;
+  if (!onAccount) return <Badge name={account.name} category={account.category} id={account.id} {...(side ? { side } : {})} />;
   return (
     <AccountLink
       name={account.name}
       category={account.category}
+      id={account.id}
       {...(side ? { side } : {})}
       hint="クリックで元帳へ"
       onOpen={() => onAccount(account.id)}
@@ -101,6 +103,7 @@ export function PostTrialPage({ book, onAccount }: Props) {
   const was = (p: AmountPair) => (p.debit ? `借方 ${yen(p.debit)}` : p.credit ? `貸方 ${yen(p.credit)}` : 'なし');
   return (
     <>
+      <CashOverShortWarning book={book} />
       <PairTable total={t.total}>
         {t.rows.map((r) => {
           // A balance cleared by the adjustments still shows, as 0 on the side it used to be.
@@ -223,6 +226,7 @@ export function WorksheetPage({ book, onAccount }: Props) {
   const ok = (['trial', 'adjust', 'pl', 'bs'] as const).every((k) => ws.total[k].debit === ws.total[k].credit);
   return (
     <>
+      <CashOverShortWarning book={book} />
       <div className="ws-tools">
         <button type="button" className="icon-btn" onClick={() => dialogRef.current?.showModal()}>拡大</button>
       </div>

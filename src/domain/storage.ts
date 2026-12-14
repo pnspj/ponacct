@@ -2,10 +2,10 @@
 // file import later). Everything past `parseSaved` is trusted.
 
 import { z } from 'zod';
-import { entryError, openingError } from './book';
+import { cashOverShortAfterCash, entryError, openingError } from './book';
 import { CATEGORY_KEYS } from './categories';
 import { accountsIn } from './ledger';
-import { MODES, RETAINED_EARNINGS_ID, RETAINED_EARNINGS_NAME, type Account, type AccountId, type Book, type JournalEntry, type Mode, type OpeningLine } from './types';
+import { CASH_ID, CASH_OVER_SHORT_ID, CASH_OVER_SHORT_NAME, MODES, RETAINED_EARNINGS_ID, RETAINED_EARNINGS_NAME, type Account, type AccountId, type Book, type JournalEntry, type Mode, type OpeningLine } from './types';
 
 /** Each mode's working book lives under its own key; normal mode keeps the v0.1 key. */
 export const STORAGE_KEYS: Record<Mode, string> = { normal: 'ponacct:v1', closing: 'ponacct:closing' };
@@ -125,6 +125,23 @@ function withRetainedEarnings(accounts: Account[]): Account[] {
   return [...rest, { id: RETAINED_EARNINGS_ID, name: RETAINED_EARNINGS_NAME, category: 'equity', order }];
 }
 
+/**
+ * Closing mode always has 現金過不足 under its fixed id and name, as an asset, and the assets start with
+ * 現金, then 現金過不足 (see isPinnedAccount). Books saved before that are brought into line; the
+ * other assets keep their relative order.
+ */
+function withCashOverShort(accounts: Account[]): Account[] {
+  const found = accounts.find((a) => a.id === CASH_OVER_SHORT_ID);
+  const fixed: Account[] = found
+    ? accounts.map((a) => (a === found ? { ...a, name: CASH_OVER_SHORT_NAME, category: 'asset' } : a))
+    : [...accounts, { id: CASH_OVER_SHORT_ID, name: CASH_OVER_SHORT_NAME, category: 'asset', order: 0 }];
+  const head: readonly string[] = [CASH_ID, CASH_OVER_SHORT_ID];
+  const assets = accountsIn(fixed, 'asset');
+  const ordered = [...head.flatMap((id) => assets.filter((a) => a.id === id)), ...assets.filter((a) => !head.includes(a.id))];
+  const order = new Map(ordered.map((a, i) => [a.id, i + 1]));
+  return fixed.map((a) => (order.has(a.id) ? { ...a, order: order.get(a.id)! } : a));
+}
+
 /** Keep the items that parse; drop the rest individually instead of rejecting the whole file. */
 const keepValid = <T>(schema: z.ZodType<T>, items: readonly unknown[]): T[] =>
   items.flatMap((item) => {
@@ -136,9 +153,10 @@ const keepValid = <T>(schema: z.ZodType<T>, items: readonly unknown[]): T[] =>
 export function parseSaved(raw: unknown, mode: Mode = 'normal'): Saved | null {
   const top = savedSchema.safeParse(raw);
   if (!top.success) return null;
-  const accounts: Account[] = withRetainedEarnings(
+  const parsed: Account[] = withRetainedEarnings(
     keepValid(accountSchema, top.data.accounts).map(({ id, name, category, order }) => ({ id: id as AccountId, name, category, order })),
   );
+  const accounts = mode === 'closing' ? withCashOverShort(parsed) : parsed;
   const ids = new Set<string>(accounts.map((a) => a.id));
   const journals: JournalEntry[] = keepValid(journalSchema, top.data.journals)
     .filter((j) => entryError(ids, j.debits, j.credits) === null)
@@ -147,7 +165,11 @@ export function parseSaved(raw: unknown, mode: Mode = 'normal'): Saved | null {
   // All or nothing: dropping single lines would leave the opening balance unbalanced.
   const o = openingSchema.safeParse(top.data.opening);
   const opening: OpeningLine[] =
-    o.success && openingError(new Map(accounts.map((a) => [a.id, a])), o.data, mode) === null ? (o.data as OpeningLine[]) : [];
+    o.success && openingError(new Map(accounts.map((a) => [a.id, a])), o.data, mode) === null
+      ? mode === 'closing'
+        ? cashOverShortAfterCash(o.data as OpeningLine[])
+        : (o.data as OpeningLine[])
+      : [];
   const v = viewSchema.safeParse(top.data.view);
   const fallback = defaultView(mode);
   const view: View = v.success

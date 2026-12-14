@@ -3,7 +3,7 @@
 
 import { CATEGORIES, CATEGORY, CATEGORY_KEYS, OPPOSITE, type CategoryKey, type Side } from './categories';
 import { accountMap, accountsIn, balances, debitPositive, postings, postingsOf, summarize, type CategorySummary } from './ledger';
-import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalId } from './types';
+import { CASH_OVER_SHORT_ID, RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalId } from './types';
 
 /** Journal numbers are 1-based positions in entry order; they stand in for dates. */
 export const journalNumbers = (book: Book): ReadonlyMap<JournalId, number> =>
@@ -175,16 +175,28 @@ export function balanceSheet(book: Book): BalanceSheet {
         .filter((i) => i.value !== 0)
     : ledgerEquity.items;
   const equity: Section = { category: 'equity', items, total: ledgerEquity.total + netIncome };
+  // 現金過不足 sits on the side of its balance: a credit balance leaves the assets and heads the liabilities.
+  const cos = asset.items.find((i) => i.account.id === CASH_OVER_SHORT_ID);
+  const [assets, liabilities] =
+    cos && cos.value < 0
+      ? [
+          { ...asset, items: asset.items.filter((i) => i !== cos), total: asset.total - cos.value },
+          { ...liability, items: [{ account: cos.account, value: -cos.value }, ...liability.items], total: liability.total - cos.value },
+        ]
+      : [asset, liability];
   return {
-    asset,
-    liability,
+    asset: assets,
+    liability: liabilities,
     equity,
     retainedLedger,
     netIncome,
-    debitTotal: asset.total,
-    creditTotal: liability.total + equity.total,
+    debitTotal: assets.total,
+    creditTotal: liabilities.total + equity.total,
   };
 }
+
+/** 現金過不足 still left after the adjusting entries, debit-positive; 0 when cleared (or absent). */
+export const cashOverShortLeft = (book: Book): number => balances(book).get(CASH_OVER_SHORT_ID) ?? 0;
 
 /** Where net income goes on the income statement: the debit side for a profit, credit for a loss. */
 export const netIncomeSide = (netIncome: number): Side => (netIncome >= 0 ? 'debit' : 'credit');

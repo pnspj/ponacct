@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { bookReducer, ENTRY_ERROR, OPENING_ERROR, parseDraft, parseOpening, parseTrial, presetBook, TRIAL_ERROR, type BookAction, type JournalDraft, type TrialDraftRow } from './book';
 import { accountsIn, balances, sideTotal, summarize } from './ledger';
-import { generalLedger, balanceSheet, incomeStatement, postTrial, preTrial, trialBalance, usedAccounts, worksheet } from './reports';
+import { cashOverShortLeft, generalLedger, balanceSheet, incomeStatement, postTrial, preTrial, trialBalance, usedAccounts, worksheet } from './reports';
 import { SAMPLES } from './samples';
 import { DEFAULT_VIEW, defaultView, EMPTY_SLOTS, exportFile, importFile, loadMode, loadSaved, loadSlots, parseSaved, parseSlots, save, saveMode, saveSlots, serialize, SLOTS_KEY, STORAGE_KEYS } from './storage';
-import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId, type Mode } from './types';
+import { CASH_OVER_SHORT_ID, RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId, type Mode } from './types';
 
 const idOf = (book: Book, name: string): AccountId => {
   const a = book.accounts.find((x) => x.name === name);
@@ -517,35 +517,37 @@ describe('closing mode', () => {
   it('builds the 前T/B, 後T/B and 精算表 of the sample problem', () => {
     const b = closingSample();
     const pre = preTrial(b);
-    expect(pre.rows).toHaveLength(23);
+    expect(pre.rows).toHaveLength(24);
     expect(pre.total).toEqual({ debit: 11_409_000, credit: 11_409_000 });
-    expect(pre.rows[3]).toMatchObject({ account: { name: '貸倒引当金' }, debit: 0, credit: 9_000 });
+    expect(pre.rows[4]).toMatchObject({ account: { name: '貸倒引当金' }, debit: 0, credit: 9_000 });
 
     const post = postTrial(b);
     const by = (name: string) => post.rows.find((r) => r.account.name === name)!;
     expect(post.total.debit).toBe(post.total.credit);
     expect(by('仕入')).toMatchObject({ debit: 4_140_000, before: { debit: 4_200_000 }, changed: true, added: false });
     expect(by('繰越商品')).toMatchObject({ debit: 380_000, changed: true });
-    expect(by('現金')).toMatchObject({ debit: 186_000, changed: false });
+    expect(by('現金')).toMatchObject({ debit: 181_000, changed: false });
+    expect(by('現金過不足')).toMatchObject({ debit: 0, credit: 0, before: { debit: 5_000 }, changed: true });
+    expect(cashOverShortLeft(b)).toBe(0);
     expect(by('減価償却累計額')).toMatchObject({ credit: 600_000, changed: true });
     // Cleared by the tax entry: still listed, now zero.
     expect(by('仮払法人税等')).toMatchObject({ debit: 0, credit: 0, changed: true });
-    expect(by('法人税等')).toMatchObject({ debit: 111_300, added: true });
+    expect(by('法人税等')).toMatchObject({ debit: 109_800, added: true });
     // By the five elements; within each, the 前T/B order and then the added accounts in chart order.
     expect(post.rows.map((r) => r.account.name)).toEqual([
-      '現金', '当座預金', '売掛金', '貸倒引当金', '繰越商品', '仮払法人税等', '備品', '減価償却累計額', '貯蔵品', '前払費用',
+      '現金', '現金過不足', '当座預金', '売掛金', '貸倒引当金', '繰越商品', '仮払法人税等', '備品', '減価償却累計額', '貯蔵品', '前払費用',
       '買掛金', '借入金', '未払費用', '前受収益', '未払法人税等',
       '資本金', '繰越利益剰余金',
       '売上', '受取手数料',
-      '仕入', '給料', '支払家賃', '保険料', '通信費', '水道光熱費', '消耗品費', '租税公課', '支払利息', '減価償却費', '貸倒引当金繰入', '法人税等',
+      '仕入', '給料', '支払家賃', '保険料', '通信費', '水道光熱費', '消耗品費', '租税公課', '支払利息', '減価償却費', '貸倒引当金繰入', '雑損', '法人税等',
     ]);
     // The worksheet keeps the 前T/B rows first and appends the added accounts.
-    expect(worksheet(b).rows.slice(23).map((r) => r.account.name)).toEqual([
-      '貯蔵品', '前払費用', '未払費用', '前受収益', '未払法人税等', '減価償却費', '貸倒引当金繰入', '法人税等',
+    expect(worksheet(b).rows.slice(24).map((r) => r.account.name)).toEqual([
+      '貯蔵品', '前払費用', '未払費用', '前受収益', '未払法人税等', '減価償却費', '貸倒引当金繰入', '雑損', '法人税等',
     ]);
 
     const ws = worksheet(b);
-    expect(ws.netIncome).toBe(259_700);
+    expect(ws.netIncome).toBe(256_200);
     expect(ws.netIncome).toBe(incomeStatement(b).netIncome);
     expect(ws.total.trial).toEqual(pre.total);
     expect(ws.total.adjust.debit).toBe(ws.total.adjust.credit);
@@ -566,5 +568,95 @@ describe('closing mode', () => {
     expect(ws.netIncome).toBe(-300);
     expect(ws.total.pl).toEqual({ debit: 300, credit: 300 });
     expect(ws.total.bs).toEqual({ debit: 1000, credit: 1000 });
+  });
+});
+
+describe('現金過不足 (closing mode)', () => {
+  const apply = (book: Book, ...actions: BookAction[]) => actions.reduce(bookReducer, book);
+  const trial = (book: Book, rows: [string, number | '', number | ''][]) => {
+    const r = parseTrial(book, rows.map(([name, debit, credit]) => ({ accountId: idOf(book, name), debit: String(debit), credit: String(credit) })));
+    if (!r.ok) throw new Error(r.error);
+    return { ...book, opening: r.lines };
+  };
+
+  it('sits right after 現金 in the closing preset only, under its fixed id, and cannot be renamed, deleted or moved', () => {
+    const b = presetBook('closing');
+    expect(accountsIn(b.accounts, 'asset').map((a) => a.name).slice(0, 3)).toEqual(['現金', '現金過不足', '当座預金']);
+    expect(idOf(b, '現金過不足')).toBe(CASH_OVER_SHORT_ID);
+    expect(presetBook().accounts.some((a) => a.id === CASH_OVER_SHORT_ID)).toBe(false);
+    expect(
+      apply(
+        b,
+        { type: 'account/rename', id: CASH_OVER_SHORT_ID, name: '雑' },
+        { type: 'account/delete', id: CASH_OVER_SHORT_ID },
+        { type: 'account/move', id: CASH_OVER_SHORT_ID, delta: 1 },
+      ),
+    ).toEqual(b);
+  });
+
+  it('is added after 現金 to closing books saved without it, and nowhere else', () => {
+    const old = { ...presetBook('closing'), accounts: presetBook('closing').accounts.filter((a) => a.id !== CASH_OVER_SHORT_ID) };
+    const closing = parseSaved(JSON.parse(serialize({ book: old, view: defaultView('closing') })), 'closing')!.book;
+    expect(accountsIn(closing.accounts, 'asset').map((a) => [a.name, a.order]).slice(0, 3)).toEqual([['現金', 1], ['現金過不足', 2], ['当座預金', 3]]);
+    const normal = parseSaved(JSON.parse(serialize({ book: presetBook(), view: DEFAULT_VIEW })), 'normal')!.book;
+    expect(normal.accounts.some((a) => a.id === CASH_OVER_SHORT_ID)).toBe(false);
+  });
+
+  it('keeps 現金 and 現金過不足 at the head of the assets in closing mode', () => {
+    const b = presetBook('closing');
+    const cash = idOf(b, '現金');
+    const deposit = idOf(b, '当座預金');
+    // Neither moves, 現金 cannot be deleted, and nothing passes them.
+    expect(
+      apply(
+        b,
+        { type: 'account/move', id: cash, delta: 1 },
+        { type: 'account/move', id: deposit, delta: -1 },
+        { type: 'account/delete', id: cash },
+      ),
+    ).toEqual(b);
+    // 現金 stays free in normal mode.
+    const normal = apply(presetBook(), { type: 'account/move', id: idOf(presetBook(), '現金'), delta: 1 });
+    expect(accountsIn(normal.accounts, 'asset')[0]!.name).toBe('普通預金');
+    // A closing book saved with 現金 moved down is put back in line on load.
+    const moved = { ...b, accounts: b.accounts.map((a) => (a.id === cash ? { ...a, order: 99 } : a)) };
+    const loaded = parseSaved(JSON.parse(serialize({ book: moved, view: defaultView('closing') })), 'closing')!.book;
+    expect(accountsIn(loaded.accounts, 'asset').map((a) => a.name).slice(0, 3)).toEqual(['現金', '現金過不足', '当座預金']);
+  });
+
+  it('puts 現金過不足 right after 現金 in the 前T/B whatever row it was entered on', () => {
+    const b0 = presetBook('closing');
+    const b = trial(b0, [['現金', 1000, ''], ['資本金', '', 800], ['仕入', 300, ''], ['現金過不足', 100, ''], ['売上', '', 600]]);
+    const names = ['現金', '現金過不足', '資本金', '仕入', '売上'];
+    expect(preTrial(b).rows.map((r) => r.account.name)).toEqual(names);
+    expect(worksheet(b).rows.map((r) => r.account.name)).toEqual(names);
+    // The 後T/B goes by the five elements, 現金過不足 still right after 現金.
+    expect(postTrial(b).rows.map((r) => r.account.name)).toEqual(['現金', '現金過不足', '資本金', '売上', '仕入']);
+    // Stored data entered in another order reads back the same way.
+    const shuffled = { ...b, opening: [...b.opening].reverse() };
+    const loaded = parseSaved(JSON.parse(serialize({ book: shuffled, view: defaultView('closing') })), 'closing')!.book;
+    expect(loaded.opening.map((o) => o.accountId).indexOf(CASH_OVER_SHORT_ID)).toBe(loaded.opening.map((o) => o.accountId).indexOf(idOf(b, '現金')) + 1);
+  });
+
+  it('takes either side in the 前T/B and is left over until an adjusting entry clears it', () => {
+    const b0 = presetBook('closing');
+    const credit = trial(b0, [['現金', 1000, ''], ['現金過不足', '', 200], ['資本金', '', 800]]);
+    expect(cashOverShortLeft(credit)).toBe(-200);
+    // A credit balance heads the liabilities on the B/S; the B/S still balances.
+    const bs = balanceSheet(credit);
+    expect(bs.liability.items[0]).toMatchObject({ account: { id: CASH_OVER_SHORT_ID }, value: 200 });
+    expect(bs.asset.items.some((i) => i.account.id === CASH_OVER_SHORT_ID)).toBe(false);
+    expect([bs.debitTotal, bs.creditTotal]).toEqual([1000, 1000]);
+    expect(worksheet(credit).rows.find((r) => r.account.id === CASH_OVER_SHORT_ID)!.bs).toEqual({ debit: 0, credit: 200 });
+
+    const cleared = apply(credit, { type: 'journal/add', entry: entry(b0, '現金過不足', '雑収入', 200) });
+    expect(cashOverShortLeft(cleared)).toBe(0);
+    expect(balanceSheet(cleared).liability.items).toHaveLength(0);
+    // The 後T/B keeps the cleared row, marked as changed.
+    expect(postTrial(cleared).rows.find((r) => r.account.id === CASH_OVER_SHORT_ID)).toMatchObject({ debit: 0, credit: 0, changed: true });
+
+    const debit = trial(b0, [['現金', 1000, ''], ['現金過不足', 300, ''], ['資本金', '', 1300]]);
+    expect(cashOverShortLeft(debit)).toBe(300);
+    expect(balanceSheet(debit).asset.items.map((i) => i.account.name)).toEqual(['現金', '現金過不足']);
   });
 });
