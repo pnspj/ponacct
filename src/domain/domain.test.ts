@@ -256,7 +256,7 @@ describe('storage', () => {
       credits: [{ accountId: 'acc_12', amount: 10000 }],
       description: '元入れ',
     };
-    expect(JSON.parse(serialize(saved!))).toEqual({ accounts: [...v01.accounts, retained], journals: [v06Journal], opening: [], view: DEFAULT_VIEW });
+    expect(JSON.parse(serialize(saved!))).toEqual({ title: '', accounts: [...v01.accounts, retained], journals: [v06Journal], opening: [], view: DEFAULT_VIEW });
     expect(parseSaved(JSON.parse(serialize(saved!)))).toEqual(saved);
   });
 
@@ -326,11 +326,14 @@ describe('storage', () => {
 
   it('keeps save slots one by one and exports them with the working book', () => {
     const b = sample();
-    const slot = { mode: 'normal' as Mode, memo: '第1問', savedAt: '2026-12-01T03:34:00.000Z', book: b };
+    const slot = { mode: 'normal' as Mode, savedAt: '2026-12-01T03:34:00.000Z', book: { ...b, title: '第1問' } };
+    // Before the data name (v1.1) the memo sat beside a book without a title; it becomes the title.
+    const { title: _title, ...untitled } = b;
+    const v10 = { mode: 'normal', memo: '第1問', savedAt: slot.savedAt, book: untitled };
     // A slot saved before the closing mode has no mode: it is a normal-mode book.
-    const { mode: _, ...v09 } = slot;
-    const slots = parseSlots([slot, v09, { memo: 'broken', savedAt: 'x', book: b }, { memo: 'no book', savedAt: slot.savedAt }]);
-    expect(slots).toEqual([slot, slot, null, null, null]);
+    const { mode: _, ...v09 } = v10;
+    const slots = parseSlots([slot, v10, v09, { memo: 'broken', savedAt: 'x', book: b }, { memo: 'no book', savedAt: slot.savedAt }]);
+    expect(slots).toEqual([slot, slot, slot, null, null]);
     expect(parseSlots('x')).toEqual(EMPTY_SLOTS);
 
     const store = new Map<string, string>();
@@ -344,9 +347,25 @@ describe('storage', () => {
     const file = importFile(exportFile({ mode: 'closing', books }, slots));
     expect(file).toEqual({ books, mode: 'closing', slots });
     // A version 2 file has one (normal-mode) book and slots; version 1 has no slots either.
-    const v2 = { app: 'ponacct', version: 2, accounts: b.accounts, journals: b.journals, opening: [], slots: [slot] };
+    const v2 = { app: 'ponacct', version: 2, accounts: b.accounts, journals: b.journals, opening: [], slots: [v10] };
     expect(importFile(JSON.stringify(v2))).toEqual({ books: { normal: { ...b, opening: [] } }, mode: null, slots: [slot, null, null, null, null] });
     expect(importFile(JSON.stringify({ app: 'ponacct', accounts: b.accounts, journals: b.journals }))?.slots).toBeNull();
+  });
+
+  it('keeps the data name with the book: trimmed, saved, exported, and untitled when missing', () => {
+    const b = bookReducer(presetBook('closing'), { type: 'book/title', title: '  過去問 第3問  ' });
+    expect(presetBook().title).toBe('');
+    expect(b.title).toBe('過去問 第3問');
+    expect(parseSaved(JSON.parse(serialize({ book: b, view: defaultView('closing') })), 'closing')?.book.title).toBe('過去問 第3問');
+    expect(importFile(exportFile({ mode: 'closing', books: { normal: presetBook(), closing: b } }, EMPTY_SLOTS))?.books.closing?.title).toBe('過去問 第3問');
+    // Older data has no name; a name that is not a string is dropped; a long one is kept whole.
+    const { title: _t, ...untitled } = b;
+    expect(parseSaved(untitled, 'closing')?.book.title).toBe('');
+    expect(parseSaved({ ...untitled, title: 3 }, 'closing')?.book.title).toBe('');
+    const long = 'あ'.repeat(30);
+    expect(parseSaved({ ...untitled, title: long }, 'closing')?.book.title).toBe(long);
+    // Samples load under their label.
+    expect(SAMPLES.map((x) => x.book().title)).toEqual(SAMPLES.map((x) => x.label));
   });
 
   it('returns null for unreadable data', () => {

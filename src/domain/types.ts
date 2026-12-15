@@ -27,6 +27,11 @@ export const isCashOverShort = (id: string): boolean => id === CASH_OVER_SHORT_I
 /** 現金, the same id in both presets. In closing mode it heads the assets, with 現金過不足 right after it. */
 export const CASH_ID = 'acc_1' as AccountId;
 
+/** Longest data name the inputs take. */
+export const TITLE_MAX = 20;
+/** Shown for a book without a name; worded as a name so the header spot reads as one. */
+export const UNTITLED = '無題の帳簿';
+
 export interface Account {
   readonly id: AccountId;
   readonly name: string;
@@ -65,6 +70,11 @@ export interface OpeningLine {
 
 /** Everything the user enters: the source of truth for every report. */
 export interface Book {
+  /**
+   * The name shown in the header; also the memo of a save slot holding this book. Empty = untitled (UNTITLED).
+   * Input stops at TITLE_MAX characters; a longer name read from older data is kept as is.
+   */
+  readonly title: string;
   readonly accounts: readonly Account[];
   readonly journals: readonly JournalEntry[];
   readonly opening: readonly OpeningLine[];

@@ -62,6 +62,16 @@ body {
 .mode-switch { font-size: 13px; }
 .mode-switch button { padding: 5px 14px; }
 .header-btn { padding: 6px 14px; }
+/* The current data's name: text that becomes a field on click, cut short with … when it does not fit. */
+.mode-group { min-width: 0; }
+.data-title {
+  min-width: 0; max-width: 21em; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px;
+  background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text;
+}
+.data-title:hover, .data-title:focus-visible { border-color: var(--line); background: var(--surface); }
+.data-title.is-untitled { color: var(--muted); font-weight: 400; }
+.data-title--editing { width: 21em; border-color: var(--ink); background: var(--surface); cursor: auto; }
 
 main { padding: 16px 20px 40px; max-width: 1440px; margin: 0 auto; }
 h2 { font-size: 15px; margin: 20px 0 10px; }

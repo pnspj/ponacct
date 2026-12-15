@@ -22,6 +22,10 @@ import { TrialDialog } from './ui/TrialDialog';
 import { applyTheme, buildTheme, loadPrefs, resolveDark, savePrefs, systemPrefersDark, type Prefs } from './theme/theme';
 import { JournalPanel } from './ui/JournalPanel';
 import { ResultView } from './ui/ResultView';
+import { TitleInput } from './ui/TitleInput';
+
+/** The page title from index.html, shown while the data has no name. */
+const BASE_TITLE = document.title;
 
 interface AppState {
   readonly mode: Mode;
@@ -91,6 +95,12 @@ export function App() {
   useEffect(() => savePrefs(localStorage, prefs), [prefs]);
 
   const onView = (v: Partial<View>) => dispatch({ type: 'view/set', view: v });
+  const onTitle = (title: string) => dispatch({ type: 'book/title', title });
+
+  // The browser tab tells pieces of work apart too.
+  useEffect(() => {
+    document.title = book.title ? `${book.title}｜ponacct` : BASE_TITLE;
+  }, [book.title]);
 
   return (
     <ModeContext.Provider value={mode}>
@@ -110,6 +120,7 @@ export function App() {
           </div>
           <AccountsDialog key={`accounts-${mode}`} book={book} dispatch={dispatch} />
           {mode === 'normal' ? <OpeningDialog book={book} dispatch={dispatch} /> : <TrialDialog book={book} dispatch={dispatch} />}
+          <TitleInput key={`title-${mode}-${generation}`} title={book.title} onChange={onTitle} />
         </div>
         <div className="header-actions">
           <DisplayDialog prefs={prefs} dark={dark} onChange={setPrefs} />
@@ -117,6 +128,7 @@ export function App() {
             mode={mode}
             books={{ normal: saved.normal.book, closing: saved.closing.book }}
             onLoad={(m, next) => dispatch({ type: 'app/load', mode: m, book: next })}
+            onTitle={onTitle}
             onImport={(books, m) => dispatch({ type: 'app/import', books, mode: m })}
             slots={slots}
             onSlots={setSlots}

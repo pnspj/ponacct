@@ -99,6 +99,7 @@ const journalSchema = z.union([
 ]);
 
 const savedSchema = z.object({
+  title: z.unknown().optional(),
   accounts: z.array(z.unknown()),
   journals: z.array(z.unknown()),
   opening: z.unknown().optional(),
@@ -179,12 +180,14 @@ export function parseSaved(raw: unknown, mode: Mode = 'normal'): Saved | null {
         ledgerAccountId: v.data.ledgerAccountId !== null && ids.has(v.data.ledgerAccountId) ? (v.data.ledgerAccountId as AccountId) : null,
       }
     : fallback;
-  return { book: { accounts, journals, opening }, view };
+  // Not cut to TITLE_MAX: a longer memo from older data stays whole and the header abbreviates it.
+  const title = typeof top.data.title === 'string' ? top.data.title.trim() : '';
+  return { book: { title, accounts, journals, opening }, view };
 }
 
-/** v0.1 layout ({ accounts, journals } at the top level) plus `opening` and `view`. v0.1's `tab` is read and ignored; journals are written in the v0.6 line form. */
+/** v0.1 layout ({ accounts, journals } at the top level) plus `title`, `opening` and `view`. v0.1's `tab` is read and ignored; journals are written in the v0.6 line form. */
 export const serialize = ({ book, view }: Saved): string =>
-  JSON.stringify({ accounts: book.accounts, journals: book.journals, opening: book.opening, view });
+  JSON.stringify({ title: book.title, accounts: book.accounts, journals: book.journals, opening: book.opening, view });
 
 // ---------- Save slots ----------
 
@@ -192,10 +195,9 @@ export const serialize = ({ book, view }: Saved): string =>
 export const SLOTS_KEY = 'ponacct:slots';
 export const SLOT_COUNT = 5;
 
-/** A book put aside under a memo, to switch between pieces of work. */
+/** A book put aside, to switch between pieces of work. Its memo is the book's title. */
 export interface Slot {
   readonly mode: Mode;
-  readonly memo: string;
   /** ISO 8601. */
   readonly savedAt: string;
   readonly book: Book;
@@ -209,6 +211,7 @@ export const EMPTY_SLOTS: Slots = Array<null>(SLOT_COUNT).fill(null);
 const slotSchema = z.object({
   // Slots from before the closing mode (v0.9) are normal-mode books.
   mode: z.enum(MODES).catch('normal'),
+  // Slots from before the data name (v1.1) kept the memo beside the book; it becomes the book's title.
   memo: z.string().catch(''),
   savedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s))),
   book: z.unknown(),
@@ -219,13 +222,16 @@ export function parseSlots(raw: unknown): Slots {
   const items = Array.isArray(raw) ? raw : [];
   return EMPTY_SLOTS.map((_, i) => {
     const r = slotSchema.safeParse(items[i]);
-    const book = r.success ? parseSaved(r.data.book, r.data.mode)?.book : undefined;
-    return r.success && book ? { mode: r.data.mode, memo: r.data.memo, savedAt: r.data.savedAt, book } : null;
+    if (!r.success) return null;
+    const raw = r.data.book;
+    const titled = typeof raw === 'object' && raw !== null && !('title' in raw) ? { ...raw, title: r.data.memo } : raw;
+    const book = parseSaved(titled, r.data.mode)?.book;
+    return book ? { mode: r.data.mode, savedAt: r.data.savedAt, book } : null;
   });
 }
 
-const bookJson = (book: Book) => ({ accounts: book.accounts, journals: book.journals, opening: book.opening });
-const slotsJson = (slots: Slots) => slots.map((s) => s && { mode: s.mode, memo: s.memo, savedAt: s.savedAt, book: bookJson(s.book) });
+const bookJson = (book: Book) => ({ title: book.title, accounts: book.accounts, journals: book.journals, opening: book.opening });
+const slotsJson = (slots: Slots) => slots.map((s) => s && { mode: s.mode, savedAt: s.savedAt, book: bookJson(s.book) });
 
 export function loadSlots(storage: Pick<Storage, 'getItem'>): Slots {
   try {

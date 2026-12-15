@@ -23,6 +23,8 @@ type Line =
 
 interface Spec {
   readonly mode: Mode;
+  /** The data name the sample loads with: the sample's label. */
+  readonly title: string;
   /** Accounts added to the preset, at the end of their category. */
   readonly accounts: readonly (readonly [CategoryKey, string])[];
   /**
@@ -59,6 +61,7 @@ const build = (spec: Spec): Book => {
       : parseOpening(withAccounts, { debits: draft(spec.opening.debits), credits: draft(spec.opening.credits) });
   if (!opening.ok) throw new Error(`Invalid sample opening: ${opening.error}`);
   return {
+    title: spec.title,
     accounts: withAccounts.accounts,
     opening: opening.lines,
     journals: spec.lines.map((line) => {
@@ -77,6 +80,7 @@ const build = (spec: Spec): Book => {
  */
 const SHOP: Spec = {
   mode: 'normal',
+  title: '雑貨店の1か月（2期目）',
   accounts: [['asset', '減価償却累計額']],
   opening: {
     debits: [
@@ -126,6 +130,7 @@ const SHOP: Spec = {
  */
 const CLOSING: Spec = {
   mode: 'closing',
+  title: '商品販売業の決算整理',
   accounts: [],
   opening: {
     trial: [
@@ -181,14 +186,14 @@ export const SAMPLES: readonly Sample[] = [
   {
     key: 'shop',
     mode: 'normal',
-    label: '雑貨店の1か月（2期目）',
+    label: SHOP.title,
     description: '開始残高・複合仕訳などを含む21件の仕訳データです。',
     book: () => build(SHOP),
   },
   {
     key: 'closing',
     mode: 'closing',
-    label: '商品販売業の決算整理',
+    label: CLOSING.title,
     description: '前T/B 24行と、現金過不足・売上原価・貸倒引当金・減価償却・経過勘定・法人税等など9項目の決算整理仕訳です。',
     book: () => build(CLOSING),
   },

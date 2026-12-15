@@ -13,6 +13,8 @@ interface Props {
   books: Readonly<Record<Mode, Book>>;
   /** Replace one mode's book and switch to that mode. */
   onLoad: (mode: Mode, book: Book) => void;
+  /** Rename the current mode's book. */
+  onTitle: (title: string) => void;
   /** Replace the books a file brought and switch to its mode. */
   onImport: (books: Imported['books'], mode: Mode) => void;
   slots: Slots;
@@ -37,7 +39,7 @@ const stamp = (d: Date) => {
 const countSlots = (slots: Slots) => slots.filter(Boolean).length;
 
 /** Header menu for whole-book operations, shared by both modes: save slots, export, import, samples and reset. */
-export function DataMenu({ mode, books, onLoad, onImport, slots, onSlots }: Props) {
+export function DataMenu({ mode, books, onLoad, onTitle, onImport, slots, onSlots }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backdrop = useBackdropClose();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -107,7 +109,7 @@ export function DataMenu({ mode, books, onLoad, onImport, slots, onSlots }: Prop
 
         <h3 className="data-heading">セーブデータ</h3>
         <p className="data-note">現在のデータをこのブラウザの中に5つまで保存できます。</p>
-        <SaveSlots mode={mode} book={books[mode]} slots={slots} onSlots={onSlots} onLoad={onLoad} onMessage={say('slots')} />
+        <SaveSlots mode={mode} book={books[mode]} slots={slots} onSlots={onSlots} onLoad={onLoad} onTitle={onTitle} onMessage={say('slots')} />
         {messageFor('slots')}
 
         <h3 className="data-heading">ファイル</h3>

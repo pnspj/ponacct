@@ -35,6 +35,7 @@ export function presetBook(mode: Mode = 'normal'): Book {
   let extra = 0;
   const preset = mode === 'normal' ? PRESET : CLOSING_PRESET;
   return {
+    title: '',
     accounts: CATEGORIES.flatMap(({ key }) =>
       preset[key].map((name, i) => ({
         id: normalIds.get(name) ?? (`acc_c${++extra}` as AccountId),
@@ -76,6 +77,7 @@ export type BookAction =
   | { type: 'account/move'; id: AccountId; delta: -1 | 1 }
   | { type: 'account/delete'; id: AccountId }
   | { type: 'opening/set'; lines: readonly OpeningLine[] }
+  | { type: 'book/title'; title: string }
   | { type: 'book/replace'; book: Book };
 
 const renumber = (accounts: readonly Account[], category: CategoryKey): Account[] => {
@@ -118,6 +120,8 @@ export function bookReducer(book: Book, action: BookAction): Book {
     }
     case 'opening/set':
       return { ...book, opening: action.lines };
+    case 'book/title':
+      return { ...book, title: action.title.trim() };
     case 'book/replace':
       return action.book;
   }
