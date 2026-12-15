@@ -82,12 +82,13 @@ h2 { font-size: 15px; margin: 20px 0 10px; }
 /*
  * Side by side with room to spare, the window itself stops scrolling: the header and the entry form stay put,
  * and the history and the result pane scroll on their own, so any two spots can be compared.
- * Narrow or short windows keep the whole page scrolling.
+ * Narrow or short windows keep the whole page scrolling. Only the app screen does this: the guide, drawn in the
+ * same #root, is a long page that scrolls as a whole.
  */
 @media (min-width: 961px) and (min-height: 600px) {
-  body { overflow: hidden; }
-  #root { display: flex; flex-direction: column; height: 100dvh; }
-  main { flex: 1; min-height: 0; width: 100%; padding-bottom: 16px; }
+  body:has(main.app-main) { overflow: hidden; }
+  #root:has(> main.app-main) { display: flex; flex-direction: column; height: 100dvh; }
+  main.app-main { flex: 1; min-height: 0; width: 100%; padding-bottom: 16px; }
   .pane-grid { height: 100%; align-items: stretch; }
   .pane { min-height: 0; }
   .pane--journal { display: flex; flex-direction: column; }

@@ -126,7 +126,7 @@ export function App() {
         </div>
       </header>
 
-      <main key={`${mode}-${generation}`}>
+      <main className="app-main" key={`${mode}-${generation}`}>
         <div className="pane-grid">
           <div className="pane pane--journal">
             <JournalPanel book={book} dispatch={dispatch} view={view} onView={onView} />
