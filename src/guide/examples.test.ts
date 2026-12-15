@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { generalLedger, balanceSheet, incomeStatement, trialBalance } from '../domain/reports';
+import { balanceSheet, cashOverShortLeft, generalLedger, incomeStatement, postTrial, preTrial, worksheet } from '../domain/reports';
 import { buildBook } from '../domain/samples';
 import { DEFAULT_VIEW, parseSaved, serialize } from '../domain/storage';
 import type { Book } from '../domain/types';
-import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CORRECTION, DISPOSAL } from './examples';
+import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL } from './examples';
 
 const byName = (b: Book, name: string) => b.accounts.find((a) => a.name === name)!.id;
 const balanceOf = (b: Book, name: string) => generalLedger(b, byName(b, name))!.balance;
 
 describe('guide examples', () => {
   it('build, survive validation and balance', () => {
-    for (const spec of [BASIC, BEFORE_CLOSING, AFTER_CLOSING, CORRECTION, DISPOSAL]) {
+    for (const spec of [BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL]) {
       const b = buildBook(spec);
-      expect(parseSaved(JSON.parse(serialize({ book: b, view: DEFAULT_VIEW })))?.book).toEqual(b);
+      const mode = spec.mode ?? 'normal';
+      expect(parseSaved(JSON.parse(serialize({ book: b, view: DEFAULT_VIEW })), mode)?.book).toEqual(b);
       const bs = balanceSheet(b);
       expect(bs.debitTotal).toBe(bs.creditTotal);
     }
@@ -20,11 +21,9 @@ describe('guide examples', () => {
 
   it('enter the pre-closing trial balance of the exercise as the text describes', () => {
     const b = buildBook(BEFORE_CLOSING);
-    const t = trialBalance(b);
-    expect([t.debitBalance, t.creditBalance]).toEqual([2_650_000, 2_650_000]);
-    // 繰越利益剰余金 is back to the question's amount once the P/L balances are moved out.
-    expect(balanceOf(b, '繰越利益剰余金')).toBe(-128_000);
-    expect(balanceOf(b, '売上')).toBe(-1_400_000);
+    const t = preTrial(b);
+    expect(t.rows).toHaveLength(17);
+    expect(t.total).toEqual({ debit: 2_650_000, credit: 2_650_000 });
     expect(incomeStatement(b).netIncome).toBe(130_000);
   });
 
@@ -35,6 +34,15 @@ describe('guide examples', () => {
     expect(incomeStatement(b).netIncome).toBe(106_000);
     const bs = balanceSheet(b);
     expect(bs.equity.items.find((i) => i.account.name === '繰越利益剰余金')?.value).toBe(234_000);
+    // The worksheet's P/L columns agree with the income statement.
+    expect(worksheet(b).netIncome).toBe(106_000);
+  });
+
+  it('clears 現金過不足 by the adjusting entry', () => {
+    const b = buildBook(CASH_OVER_SHORT);
+    expect(cashOverShortLeft({ ...b, journals: [] })).toBe(3_000);
+    expect(cashOverShortLeft(b)).toBe(0);
+    expect(postTrial(b).rows.map((r) => r.account.name)).toEqual(['現金', '現金過不足', '資本金', '通信費', '雑損']);
   });
 
   it('corrects the wrong entry to the same balances either way', () => {

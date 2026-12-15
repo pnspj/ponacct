@@ -3,10 +3,11 @@ import { bookReducer } from '../domain/book';
 import { accountMap } from '../domain/ledger';
 import { journalNumbers } from '../domain/reports';
 import { buildBook, type BookSpec } from '../domain/samples';
-import { DEFAULT_VIEW, type PageKey, type View } from '../domain/storage';
-import type { Book } from '../domain/types';
+import { defaultView, type PageKey, type View } from '../domain/storage';
+import type { Book, Mode } from '../domain/types';
 import { JournalEntryRow } from '../ui/JournalEntryRow';
 import { JournalPanel } from '../ui/JournalPanel';
+import { ModeContext } from '../ui/mode';
 import { ResultView } from '../ui/ResultView';
 
 /** Journal entries drawn exactly as in the history, read-only. `pick` limits them to some numbers (1-based). */
@@ -32,7 +33,9 @@ interface Start {
 interface TryProps {
   /** Starting books; each gets a button that (re)starts from it. */
   starts: readonly Start[];
-  /** Result-pane page shown first. */
+  /** The mode the books belong to: closing mode has its own pages and labels. Default: normal. */
+  mode?: Mode;
+  /** Result-pane page shown first. Default: the mode's first page. */
   page?: PageKey;
   /** Open the entry form in compound mode. */
   compound?: boolean;
@@ -44,7 +47,7 @@ interface TryProps {
  * A working copy of the app inside the guide: entry form, history and reports on an example book.
  * Nothing here is saved, and the app's own data is never touched.
  */
-export function TryIt({ starts, page = 'balance', compound = false, input = true }: TryProps) {
+export function TryIt({ starts, mode = 'normal', page = defaultView(mode).page, compound = false, input = true }: TryProps) {
   const [run, setRun] = useState({ start: 0, generation: 0 });
   return (
     <div className="guide-try">
@@ -62,14 +65,16 @@ export function TryIt({ starts, page = 'balance', compound = false, input = true
           </button>
         ))}
       </div>
-      <Workbench key={`${run.start}-${run.generation}`} start={starts[run.start]!} page={page} compound={compound} input={input} />
+      <ModeContext.Provider value={mode}>
+        <Workbench key={`${run.start}-${run.generation}`} start={starts[run.start]!} mode={mode} page={page} compound={compound} input={input} />
+      </ModeContext.Provider>
     </div>
   );
 }
 
-function Workbench({ start, page, compound, input }: { start: Start; page: PageKey; compound: boolean; input: boolean }) {
+function Workbench({ start, mode, page, compound, input }: { start: Start; mode: Mode; page: PageKey; compound: boolean; input: boolean }) {
   const [book, dispatch] = useReducer(bookReducer, undefined, start.make);
-  const [view, setView] = useState<View>({ ...DEFAULT_VIEW, page, compoundForm: compound });
+  const [view, setView] = useState<View>({ ...defaultView(mode), page, compoundForm: compound });
   const onView = (patch: Partial<View>) => setView((v) => ({ ...v, ...patch }));
   return (
     <div className="guide-try-body">

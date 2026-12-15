@@ -19,51 +19,34 @@ export const BASIC: BookSpec = {
   ],
 };
 
-/** Accounts a year-end exercise needs beyond the preset (contra accounts are registered as assets). */
-const CLOSING_ACCOUNTS: BookSpec['accounts'] = [
-  ['asset', '繰越商品'],
-  ['asset', '貸倒引当金'],
-  ['asset', '減価償却累計額'],
-  ['liability', '未払費用'],
-  ['expense', '貸倒引当金繰入'],
-  ['expense', '減価償却費'],
-];
-
 /**
- * 決算整理前残高試算表 of an exam-style question, entered in two steps: the B/S accounts as the opening balance
- * (繰越利益剰余金 raised by the P/L balance, 130,000), then two entries that move the P/L balances out of it.
+ * 決算整理前残高試算表 of an exam-style question, entered as the 前T/B of closing mode (whose preset already has
+ * 繰越商品, the contra accounts and the accounts the adjustments use). Rows in exam order, each on its printed side.
  */
 export const BEFORE_CLOSING: BookSpec = {
-  accounts: CLOSING_ACCOUNTS,
+  mode: 'closing',
   opening: {
-    debits: [
-      ['現金', 120_000],
-      ['普通預金', 480_000],
-      ['売掛金', 300_000],
-      ['繰越商品', 60_000],
-      ['備品', 400_000],
-      ['貸倒引当金', -2_000],
-      ['減価償却累計額', -100_000],
-    ],
-    credits: [
-      ['買掛金', 200_000],
-      ['借入金', 300_000],
-      ['資本金', 500_000],
-      ['繰越利益剰余金', 258_000],
+    trial: [
+      ['debit', '現金', 120_000],
+      ['debit', '普通預金', 480_000],
+      ['debit', '売掛金', 300_000],
+      ['credit', '貸倒引当金', 2_000],
+      ['debit', '繰越商品', 60_000],
+      ['debit', '備品', 400_000],
+      ['credit', '減価償却累計額', 100_000],
+      ['credit', '買掛金', 200_000],
+      ['credit', '借入金', 300_000],
+      ['credit', '資本金', 500_000],
+      ['credit', '繰越利益剰余金', 128_000],
+      ['credit', '売上', 1_400_000],
+      ['credit', '受取手数料', 20_000],
+      ['debit', '仕入', 900_000],
+      ['debit', '給料', 240_000],
+      ['debit', '支払家賃', 120_000],
+      ['debit', '通信費', 30_000],
     ],
   },
-  lines: [
-    {
-      debits: [['繰越利益剰余金', 1_420_000]],
-      credits: [['売上', 1_400_000], ['受取手数料', 20_000]],
-      description: '整理前残高の入力：収益',
-    },
-    {
-      debits: [['仕入', 900_000], ['給料', 240_000], ['支払家賃', 120_000], ['通信費', 30_000]],
-      credits: [['繰越利益剰余金', 1_290_000]],
-      description: '整理前残高の入力：費用',
-    },
-  ],
+  lines: [],
 };
 
 /** The year-end adjustments of the exercise, in the order the recipes explain them. */
@@ -75,6 +58,25 @@ export const CLOSING_ENTRIES: BookSpec['lines'] = [
   ['前払費用', '支払家賃', 30_000, '家賃の前払分を繰り延べ'],
   ['給料', '未払費用', 20_000, '給料の未払分を見越し計上'],
 ];
+
+/** 現金過不足 left in the 前T/B (cash short by 3,000), cleared at year-end: 2,000 found, the rest unexplained. */
+export const CASH_OVER_SHORT: BookSpec = {
+  mode: 'closing',
+  opening: {
+    trial: [
+      ['debit', '現金', 97_000],
+      ['debit', '現金過不足', 3_000],
+      ['credit', '資本金', 100_000],
+    ],
+  },
+  lines: [
+    {
+      debits: [['通信費', 2_000], ['雑損', 1_000]],
+      credits: [['現金過不足', 3_000]],
+      description: '現金過不足のうち 2,000 は通信費の記入漏れ、残りは原因不明',
+    },
+  ],
+};
 
 export const AFTER_CLOSING: BookSpec = { ...BEFORE_CLOSING, lines: [...BEFORE_CLOSING.lines, ...CLOSING_ENTRIES] };
 
