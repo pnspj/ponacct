@@ -17,7 +17,7 @@ interface Props {
 export function JournalEntryRow({ entry: j, number, accounts, ops }: Props) {
   const badge = (side: Side, line: JournalLine | undefined) => {
     const acc = line && accounts.get(line.accountId);
-    return acc && <Badge name={acc.name} category={acc.category} side={side} />;
+    return acc && <Badge name={acc.name} category={acc.category} id={acc.id} side={side} />;
   };
   const desc = <div className="desc" title={j.description}>{j.description}</div>;
   const opsCell = <div className="ops">{ops}</div>;

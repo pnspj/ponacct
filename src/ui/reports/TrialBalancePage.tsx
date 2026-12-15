@@ -37,6 +37,7 @@ export function TrialBalancePage({ book, onAccount }: Props) {
                 <AccountLink
                   name={r.account.name}
                   category={r.account.category}
+                  id={r.account.id}
                   {...(r.balanceSide ? { side: r.balanceSide } : {})}
                   hint="クリックで元帳へ"
                   onOpen={() => onAccount(r.account.id)}

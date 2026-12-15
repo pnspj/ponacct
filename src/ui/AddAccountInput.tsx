@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CATEGORY, type CategoryKey } from '../domain/categories';
+import { isComposing } from './keys';
 
 interface Props {
   category: CategoryKey;
@@ -16,6 +17,7 @@ export function AddAccountInput({ category, onAdd, onDone }: Props) {
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     // Keep keys away from surrounding listbox / dialog handlers.
     e.stopPropagation();
+    if (isComposing(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       if (name.trim()) onAdd(name.trim());

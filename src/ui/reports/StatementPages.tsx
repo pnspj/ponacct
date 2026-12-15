@@ -7,6 +7,7 @@ import { RETAINED_EARNINGS_ID, type Account, type AccountId, type Book } from '.
 import { Badge } from '../Badge';
 import { yen } from '../format';
 import { AccountLink } from './AccountLink';
+import { CashOverShortWarning } from './CashOverShortWarning';
 
 interface Props {
   book: Book;
@@ -44,6 +45,7 @@ function SectionBlock({ section, badgeOf, onAccount }: {
               badgeOf?.(account, value) ?? <AccountLink
                 name={account.name}
                 category={account.category}
+                id={account.id}
                 side={value < 0 ? OPPOSITE[c.home] : c.home}
                 hint="クリックで元帳へ"
                 onOpen={() => onAccount(account.id)}
@@ -121,6 +123,7 @@ export function IncomeStatementPage({ book, onAccount, onPage }: Props) {
 
   return (
     <>
+      <CashOverShortWarning book={book} />
       <TForm
         debitTotal={pl.total}
         creditTotal={pl.total}
@@ -151,6 +154,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
 
   return (
     <>
+      <CashOverShortWarning book={book} />
       <TForm
         debitTotal={bs.debitTotal}
         creditTotal={bs.creditTotal}
@@ -180,7 +184,7 @@ export function BalanceSheetPage({ book, onAccount, onPage }: Props) {
       />
       <Check ok={bs.debitTotal === bs.creditTotal} text="資産 ＝ 負債 ＋ 純資産" />
       <p className="report-note">
-        損益計算書で求めた当期純利益は、純資産の繰越利益剰余金に振り替えられ、開始残高などの元帳の残高と合算されます（純損失なら減り、マイナスになれば枠だけの表示になります）。これで資産と、負債＋純資産が一致します。
+        損益計算書で求めた当期純利益は、純資産の繰越利益剰余金に振り替えられ、開始残高（前T/B）などの元帳の残高と合算されます（純損失なら減り、マイナスになれば枠だけの表示になります）。これで資産と、負債＋純資産が一致します。
       </p>
     </>
   );

@@ -10,13 +10,17 @@ import {
   type CategoryKey,
 } from '../../domain/categories';
 import { hasEntries, sideTotal, summarize, type Summary } from '../../domain/ledger';
-import type { Book } from '../../domain/types';
+import { isCashOverShort, type Book } from '../../domain/types';
 import { Badge } from '../Badge';
 import { yen } from '../format';
+import { useBackdropClose } from '../useBackdropClose';
+import { CashOverShortWarning } from './CashOverShortWarning';
 
 function BlockContent({ cat, summary }: { cat: CategoryKey; summary: Summary }) {
   const c = CATEGORY[cat];
-  const { items, total } = summary[cat];
+  const { items: all, total } = summary[cat];
+  // 現金過不足 is usually a small leftover: it counts in the asset total but gets no line of its own (see the warning).
+  const items = all.filter((i) => !isCashOverShort(i.account.id));
   return (
     <>
       <div className="block-head">
@@ -48,6 +52,7 @@ export function BalancePage({ book }: { book: Book }) {
 
   const [zoomed, setZoomed] = useState<CategoryKey | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose();
   useEffect(() => {
     const dialog = dialogRef.current;
     if (zoomed && dialog && !dialog.open) dialog.showModal();
@@ -66,6 +71,7 @@ export function BalancePage({ book }: { book: Book }) {
 
   return (
     <>
+      <CashOverShortWarning book={book} />
       <div className="balance">
         <div className="balance-totals">
           {SIDES.map((side) => (
@@ -111,7 +117,7 @@ export function BalancePage({ book }: { book: Book }) {
         ref={dialogRef}
         className="block-dialog"
         onClose={() => setZoomed(null)}
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        {...backdrop}
       >
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>
           ×

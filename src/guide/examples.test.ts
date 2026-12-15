@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generalLedger, balanceSheet, incomeStatement, trialBalance } from '../domain/reports';
 import { buildBook } from '../domain/samples';
-import { exportBook, importBook } from '../domain/storage';
+import { DEFAULT_VIEW, parseSaved, serialize } from '../domain/storage';
 import type { Book } from '../domain/types';
 import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CORRECTION, DISPOSAL } from './examples';
 
@@ -12,7 +12,7 @@ describe('guide examples', () => {
   it('build, survive validation and balance', () => {
     for (const spec of [BASIC, BEFORE_CLOSING, AFTER_CLOSING, CORRECTION, DISPOSAL]) {
       const b = buildBook(spec);
-      expect(importBook(exportBook(b))).toEqual(b);
+      expect(parseSaved(JSON.parse(serialize({ book: b, view: DEFAULT_VIEW })))?.book).toEqual(b);
       const bs = balanceSheet(b);
       expect(bs.debitTotal).toBe(bs.creditTotal);
     }

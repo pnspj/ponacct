@@ -5,6 +5,7 @@ import { accountMap, OPENING_CATEGORIES } from '../domain/ledger';
 import { newAccountId, type AccountId, type Book } from '../domain/types';
 import { AccountPicker } from './AccountPicker';
 import { yen } from './format';
+import { useBackdropClose } from './useBackdropClose';
 
 interface Props {
   book: Book;
@@ -54,6 +55,7 @@ export function OpeningDialog({ book, dispatch }: Props) {
     dialogRef.current?.showModal();
   };
   const close = () => dialogRef.current?.close();
+  const backdrop = useBackdropClose(close);
 
   const setLine = (side: Side, i: number, patch: Partial<DraftLine>) => {
     setDraft((d) => ({ ...d, [side]: d[side].map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
@@ -85,7 +87,7 @@ export function OpeningDialog({ book, dispatch }: Props) {
   return (
     <>
       <button type="button" className="icon-btn header-btn" onClick={open}>開始残高</button>
-      <dialog ref={dialogRef} className="opening-dialog" onClick={(e) => e.target === e.currentTarget && close()}>
+      <dialog ref={dialogRef} className="opening-dialog" {...backdrop}>
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={close}>×</button>
         <h2>開始残高</h2>
         <p className="opening-lead">
