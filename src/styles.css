@@ -183,8 +183,13 @@ dialog { background: var(--surface); color: var(--ink); }
   .cform-credit { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 8px; }
 }
 .journal-editor.is-editing .preview { margin-top: 2px; }
-.form-actions { display: flex; gap: 4px; }
-.form-actions button { padding-inline: 6px; white-space: nowrap; }
+/*
+ * The actions share the 7em column of the history's 編集/削除. Both buttons get the narrow padding (button.primary
+ * would otherwise win with its own), and if a wider font (e.g. Meiryo on Windows) still does not fit, 取消 wraps
+ * under 更新 instead of pushing the history sideways.
+ */
+.form-actions { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.form-actions button, .form-actions button.primary { padding-inline: 6px; white-space: nowrap; }
 .form-actions .primary { flex: 1; }
 .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
 select, input[type="text"], input[type="number"] {
