@@ -12,11 +12,12 @@ import {
   type Slots,
   type View,
 } from './domain/storage';
+import { SAMPLES } from './domain/samples';
 import { MODE_LABEL, MODES, type Book, type Mode } from './domain/types';
 import { AccountsDialog } from './ui/AccountsDialog';
 import { DataMenu } from './ui/DataMenu';
 import { DisplayDialog } from './ui/DisplayDialog';
-import { ModeContext } from './ui/mode';
+import { ModeContext, replaceWarning } from './ui/mode';
 import { OpeningDialog } from './ui/OpeningDialog';
 import { TrialDialog } from './ui/TrialDialog';
 import { JournalPanel } from './ui/JournalPanel';
@@ -64,6 +65,27 @@ function appReducer(state: AppState, action: AppAction): AppState {
   }
 }
 
+/** Nothing entered yet: no entries and no opening balance (前T/B). */
+const isBlank = (book: Book) => book.journals.length === 0 && book.opening.length === 0;
+
+/**
+ * The guide's sample buttons open `./#sample=<key>`. Take the request off the URL first (so a reload, or the
+ * second effect run of StrictMode, does not load it again), then load the sample into its mode, asking first
+ * only when that mode already holds something. Unknown keys are ignored.
+ */
+function useSampleLink(saved: AppState['saved'], mode: Mode, dispatch: (action: AppAction) => void) {
+  useEffect(() => {
+    const key = /^#sample=(.*)$/.exec(window.location.hash)?.[1];
+    if (key === undefined) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const sample = SAMPLES.find((s) => s.key === key);
+    if (!sample) return;
+    if (!isBlank(saved[sample.mode].book) && !window.confirm(replaceWarning(sample.mode, mode))) return;
+    dispatch({ type: 'app/load', mode: sample.mode, book: sample.book() });
+    // Only the state the app opened with matters: the link is read once, on start.
+  }, []);
+}
+
 const init = (): AppState => {
   const of = (mode: Mode): Saved => loadSaved(localStorage, mode) ?? { book: presetBook(mode), view: defaultView(mode) };
   return { mode: loadMode(localStorage), saved: { normal: of('normal'), closing: of('closing') }, generation: 0 };
@@ -77,6 +99,8 @@ export function App() {
   useEffect(() => save(localStorage, saved.normal, 'normal'), [saved.normal]);
   useEffect(() => save(localStorage, saved.closing, 'closing'), [saved.closing]);
   useEffect(() => saveMode(localStorage, mode), [mode]);
+
+  useSampleLink(saved, mode, dispatch);
 
   const [slots, setSlots] = useState<Slots>(() => loadSlots(localStorage));
   useEffect(() => saveSlots(localStorage, slots), [slots]);

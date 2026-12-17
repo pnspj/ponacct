@@ -1,92 +1,131 @@
-import { useEffect, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { DisplayDialog } from '../ui/DisplayDialog';
 import { useThemePrefs } from '../ui/useThemePrefs';
-import { Badges } from './sections/Badges';
-import { Basics } from './sections/Basics';
-import { Colors } from './sections/Colors';
-import { Features } from './sections/Features';
-import { Quick } from './sections/Quick';
-import { Study } from './sections/Study';
+import { Landing } from './Landing';
+import { GROUPS, PAGES, pageHref, parseRoute, type GuidePage } from './pages';
+import { GuideFooter } from './parts';
 
-const SECTIONS = [
-  { id: 'quick', title: '時間のない人へ' },
-  { id: 'badges', title: 'バッジの読み方' },
-  { id: 'basics', title: 'ponacct の基本' },
-  { id: 'features', title: 'ponacct の機能' },
-  { id: 'colors', title: '自分の色で覚える' },
-  { id: 'study', title: '簿記の課題に使う' },
-] as const;
+const BASE_TITLE = 'ponacct ガイド';
 
-/** Section links are `#guide/<id>`: they stay on the guide route and scroll to the section. */
-const sectionOf = (hash: string) => (hash.startsWith('#guide/') ? hash.slice('#guide/'.length) : null);
+function useRoute() {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return { hash, ...parseRoute(hash) };
+}
 
-const scrollTo = (id: string, smooth: boolean) =>
-  document.getElementById(id)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+/** The sidebar: every page by group, the current one marked. */
+function Sidebar({ current, open, onClose }: { current: GuidePage; open: boolean; onClose: () => void }) {
+  return (
+    <>
+      <nav className={`guide-nav${open ? ' is-open' : ''}`} aria-label="ガイドの目次">
+        {GROUPS.map((g) => (
+          <section key={g.title}>
+            <h2>{g.title}</h2>
+            <ul>
+              {g.pages.map((p) => (
+                <li key={p.id}>
+                  <a href={pageHref(p.id)} aria-current={p.id === current.id ? 'page' : undefined}>
+                    {p.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
+      {open && <div className="guide-nav-backdrop" onClick={onClose} />}
+    </>
+  );
+}
 
-/** The guide: how to use ponacct for bookkeeping practice, drawn with the reader's own colors. */
+/** Previous and next page in sidebar order; before the first page comes the landing page. */
+function Pager({ current }: { current: GuidePage }) {
+  const i = PAGES.indexOf(current);
+  const prev = PAGES[i - 1];
+  const next = PAGES[i + 1];
+  return (
+    <nav className="guide-pager" aria-label="前後のページ">
+      <a className="guide-pager-prev" href={prev ? pageHref(prev.id) : '#guide'}>
+        <span>前へ</span>
+        {prev ? prev.title : 'ガイドのトップ'}
+      </a>
+      {next && (
+        <a className="guide-pager-next" href={pageHref(next.id)}>
+          <span>次へ</span>
+          {next.title}
+        </a>
+      )}
+    </nav>
+  );
+}
+
+/** The guide: a landing page and short pages with a sidebar, drawn with the reader's own colors. */
 export function Guide() {
   const { prefs, setPrefs, dark } = useThemePrefs();
+  const { hash, page, heading } = useRoute();
+  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     const previous = document.title;
-    document.title = 'ガイド｜ponacct';
-    // Opened (or reloaded) on a section link: go there once the page is drawn.
-    const initial = sectionOf(window.location.hash);
-    if (initial) scrollTo(initial, false);
     return () => {
       document.title = previous;
     };
   }, []);
 
-  // One handler for every in-guide link (table of contents and cross references).
-  const onClick = (e: MouseEvent) => {
-    const link = (e.target as HTMLElement).closest('a');
-    const id = link && sectionOf(link.getAttribute('href') ?? '');
-    if (!id || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    window.history.replaceState(null, '', `#guide/${id}`);
-    scrollTo(id, true);
-  };
+  // Each link starts at the top of its page, or at the heading it names.
+  useLayoutEffect(() => {
+    setNavOpen(false);
+    document.title = page ? `${page.title}｜${BASE_TITLE}` : BASE_TITLE;
+    const target = heading ? document.getElementById(heading) : null;
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [hash, page, heading]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
 
   return (
     <>
-      <header className="app-header">
-        <h1 className="logo">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={24} height={24} />
+      <header className="app-header guide-header">
+        {page && (
+          <button type="button" className="icon-btn guide-menu-btn" aria-label="目次" aria-expanded={navOpen} onClick={() => setNavOpen((o) => !o)}>
+            ☰
+          </button>
+        )}
+        <a className="logo guide-logo" href="#guide">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
           ponacct <span className="logo-sub">ガイド</span>
-        </h1>
+        </a>
         <div className="header-actions">
           <DisplayDialog prefs={prefs} dark={dark} onChange={setPrefs} />
           <a className="icon-btn header-btn" href="./">アプリを開く</a>
         </div>
       </header>
 
-      <main className="guide" onClick={onClick}>
-        <p className="guide-lead">
-          ponacct は、仕訳を入力すると、勘定科目の分類と増減が色と形でわかり、5要素のバランスと帳票にすぐ反映される、複式簿記の学習アプリです。このガイドでは、簿記の課題に ponacct をどう使えるかを紹介します。図はあなたの表示設定の色で描かれます。
-        </p>
-        <nav className="guide-toc" aria-label="目次">
-          <ol>
-            {SECTIONS.map((s) => (
-              <li key={s.id}>
-                <a href={`#guide/${s.id}`}>{s.title}</a>
-              </li>
-            ))}
-          </ol>
-        </nav>
-
-        <Quick />
-        <Badges />
-        <Basics />
-        <Features />
-        <Colors prefs={prefs} dark={dark} onPrefs={setPrefs} />
-        <Study />
-
-        <footer className="guide-footer">
-          <a href="./terms.html" target="_blank" rel="noopener">利用規約・制限事項</a>
-          <a href="https://github.com/pnspj/ponacct" target="_blank" rel="noopener">GitHub</a>
-        </footer>
-      </main>
+      {page ? (
+        <div className="guide-shell">
+          <Sidebar current={page} open={navOpen} onClose={() => setNavOpen(false)} />
+          <main className="guide-main">
+            <article className="guide-article">
+              <p className="guide-kicker">{page.group}</p>
+              <h1>{page.title}</h1>
+              <page.Body prefs={prefs} dark={dark} onPrefs={setPrefs} />
+            </article>
+            <Pager current={page} />
+            <GuideFooter />
+          </main>
+        </div>
+      ) : (
+        <Landing />
+      )}
     </>
   );
 }

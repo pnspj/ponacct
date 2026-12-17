@@ -27,10 +27,13 @@ const padRows = (lines: readonly DraftLine[]): DraftLine[] =>
 
 const EMPTY: FormState = { debit: padRows([]), credit: padRows([]), description: '' };
 
-const stateOf = (j: JournalEntry): FormState => {
+const stateOf = (j: Draft): FormState => {
   const rows = (lines: JournalEntry['debits']) => padRows(lines.map((l) => ({ accountId: l.accountId, amount: String(l.amount) })));
   return { debit: rows(j.debits), credit: rows(j.credits), description: j.description };
 };
+
+/** The parts of an entry the form holds. */
+type Draft = Pick<JournalEntry, 'debits' | 'credits' | 'description'>;
 
 const isBlank = (l: DraftLine) => l.accountId === '' && l.amount.trim() === '';
 const filled = (lines: readonly DraftLine[]) => lines.filter((l) => !isBlank(l));
@@ -44,6 +47,8 @@ interface Props {
   book: Book;
   /** The entry being edited; omit for a new-entry form. */
   entry?: JournalEntry;
+  /** Values a new-entry form starts with (the guide draws a filled-in form). */
+  initial?: Draft;
   number: number;
   /** Shown left of the 複合仕訳 checkbox (the new-entry form's heading). */
   heading?: ReactNode;
@@ -56,8 +61,11 @@ interface Props {
 }
 
 /** A journal entry as a form, single (one line) or compound (answer-sheet table); also used in place of a history row for edits. */
-export function JournalForm({ book, entry, number, heading, compound: initialCompound = false, onCompoundChange, onSubmit, onCancel, onAddAccount }: Props) {
-  const [state, setState] = useState<FormState>(entry ? stateOf(entry) : EMPTY);
+export function JournalForm({ book, entry, initial, number, heading, compound: initialCompound = false, onCompoundChange, onSubmit, onCancel, onAddAccount }: Props) {
+  const [state, setState] = useState<FormState>(() => {
+    const start = entry ?? initial;
+    return start ? stateOf(start) : EMPTY;
+  });
   const [compound, setCompound] = useState(entry ? isCompound(entry) : initialCompound);
   const [error, setError] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);

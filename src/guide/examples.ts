@@ -7,6 +7,55 @@ import type { Book } from '../domain/types';
 /** Nothing but the preset accounts: for typing the first entries yourself. */
 export const emptyBook = (): Book => presetBook();
 
+/** The landing page's first picture: one sale, one purchase. */
+export const HERO: BookSpec = {
+  lines: [
+    ['現金', '売上', 50_000, '商品を現金で販売'],
+    ['仕入', '買掛金', 30_000, '商品を掛けで仕入れ'],
+  ],
+};
+
+/** The first three entries of a new business, as the entry page walks through them. */
+export const FIRST_STEPS: BookSpec = {
+  lines: [
+    ['普通預金', '資本金', 1_000_000, '開業資金を元入れ'],
+    ['仕入', '普通預金', 200_000, '商品を仕入れ、預金から支払い'],
+    ['普通預金', '売上', 300_000, '商品を販売し、代金は預金に入金'],
+  ],
+};
+
+/** Accounts a textbook brings that the preset lacks, added to the category the reader chose. */
+export const NEW_ACCOUNTS: BookSpec = {
+  accounts: [
+    ['asset', '受取手形'],
+    ['expense', '支払保険料'],
+  ],
+  lines: [
+    ['受取手形', '売上', 100_000, '商品を販売し、約束手形を受け取り'],
+    ['支払保険料', '普通預金', 24_000, '火災保険料を預金から支払い'],
+  ],
+};
+
+/**
+ * 第2問's classic: rent received once a year on 8/1 for the next twelve months (120,000), in a year from 4/1 to 3/31.
+ * The four months to 7/31 belong to the next year, so 40,000 comes in as 前受家賃 and goes out again at the year end.
+ */
+export const PREPAID_RENT: BookSpec = {
+  accounts: [
+    ['liability', '前受家賃'],
+    ['revenue', '受取家賃'],
+  ],
+  opening: {
+    debits: [['普通預金', 500_000]],
+    credits: [['前受家賃', 40_000], ['資本金', 460_000]],
+  },
+  lines: [
+    ['前受家賃', '受取家賃', 40_000, '4/1 前期の前受家賃を再振替'],
+    ['普通預金', '受取家賃', 120_000, '8/1 1年分の家賃を受け取り'],
+    ['受取家賃', '前受家賃', 40_000, '3/31 次期分（4か月分）を前受家賃へ'],
+  ],
+};
+
 /** A short first month: single and compound entries reaching every report. */
 export const BASIC: BookSpec = {
   lines: [

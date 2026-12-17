@@ -1,14 +1,9 @@
 import type { CSSProperties } from 'react';
 import { CATEGORIES, OPPOSITE } from '../../domain/categories';
 import { PALETTE_KEYS, PALETTES, type PaletteKey } from '../../theme/presets';
-import { buildTheme, type Prefs } from '../../theme/theme';
+import { buildTheme } from '../../theme/theme';
 import { Badge } from '../../ui/Badge';
-
-interface Props {
-  prefs: Prefs;
-  dark: boolean;
-  onPrefs: (prefs: Prefs) => void;
-}
+import type { PageProps as Props } from '../pages';
 
 const NOTE: Record<PaletteKey, string> = {
   vivid: 'はっきりした標準の5色',
@@ -66,21 +61,30 @@ function Gallery({ prefs, dark, onPrefs }: Props) {
   );
 }
 
-/** ponacct's strength: the five colors are yours. */
-export function Colors(props: Props) {
+/** The display dialog, and the palettes drawn in their own colors: the five colors are the reader's to choose. */
+export function Display(props: Props) {
   return (
-    <section id="colors" className="guide-section">
-      <h2>自分の色で覚える</h2>
+    <>
       <p>
-        5要素の色は、ponacct を使っていていちばん目にする情報です。教科書やノートのマーカー、自分が覚えやすい色に合わせておくと、勘定科目の分類が色として身につきます。このガイドの図も、アプリと同じ配色で描かれています。
+        ヘッダーの「表示」で、画面の明るさ・テーマと、勘定科目の配色を選べます。アプリとこのガイドは同じ設定を使うので、どちらで変えてももう一方に反映されます。
+      </p>
+      <ul className="guide-points">
+        <li>明るさ：OS に合わせる・ライト・ダーク。ダークにすると夜の学習でもまぶしくありません。配色はダーク用に自動で調整されます。</li>
+        <li>画面テーマ：標準・Solarized・ソフト。</li>
+        <li>配色：トーン（ビビッド・ペール・ダーク）、アクセシビリティ（色覚配慮・グレースケール）、5色を自分で選ぶカスタム。</li>
+        <li>表示設定はこのブラウザに保存され、帳簿のデータ（セーブデータやエクスポートの内容）には含まれません。</li>
+      </ul>
+
+      <h2 id="palettes">自分の色で覚える</h2>
+      <p>
+        5要素の色は、ponacct を使っていていちばん目にする情報です。教科書やノートのマーカー、自分が覚えやすい色に合わせておくと、勘定科目の分類が色として身につきます。
       </p>
       <p>下の見本は、上の段が増加（塗り）、下の段が減少（枠だけ）です。「この配色にする」を押すと、アプリとこのガイドの配色が切り替わります。</p>
       <Gallery {...props} />
       <ul className="guide-points">
         <li>カスタムでは5色を自由に選べます。文字が読みにくい組み合わせになると、表示ダイアログに注意が出ます。</li>
-        <li>明るさをダークにすると、夜の学習でもまぶしくありません。配色はダーク用に自動で調整されます。</li>
         <li>グレースケールは、色に頼らず濃淡で区別したいときや、帳票を白黒で印刷するときに向いています。</li>
       </ul>
-    </section>
+    </>
   );
 }

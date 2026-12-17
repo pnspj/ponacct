@@ -3,20 +3,32 @@ import { balanceSheet, cashOverShortLeft, generalLedger, incomeStatement, postTr
 import { buildBook } from '../domain/samples';
 import { DEFAULT_VIEW, parseSaved, serialize } from '../domain/storage';
 import type { Book } from '../domain/types';
-import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL } from './examples';
+import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL, FIRST_STEPS, HERO, NEW_ACCOUNTS, PREPAID_RENT } from './examples';
 
 const byName = (b: Book, name: string) => b.accounts.find((a) => a.name === name)!.id;
 const balanceOf = (b: Book, name: string) => generalLedger(b, byName(b, name))!.balance;
 
 describe('guide examples', () => {
   it('build, survive validation and balance', () => {
-    for (const spec of [BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL]) {
+    for (const spec of [HERO, FIRST_STEPS, NEW_ACCOUNTS, PREPAID_RENT, BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL]) {
       const b = buildBook(spec);
       const mode = spec.mode ?? 'normal';
       expect(parseSaved(JSON.parse(serialize({ book: b, view: DEFAULT_VIEW })), mode)?.book).toEqual(b);
       const bs = balanceSheet(b);
       expect(bs.debitTotal).toBe(bs.creditTotal);
     }
+  });
+
+  it('end the first steps with the balance the entry page describes', () => {
+    const b = buildBook(FIRST_STEPS);
+    expect(balanceOf(b, '普通預金')).toBe(1_100_000);
+    expect(incomeStatement(b).netIncome).toBe(100_000);
+  });
+
+  it('leave a year of rent and four months carried forward, as the posting page says', () => {
+    const b = buildBook(PREPAID_RENT);
+    expect(balanceOf(b, '受取家賃')).toBe(-120_000); // debit-positive: a credit balance
+    expect(balanceOf(b, '前受家賃')).toBe(-40_000);
   });
 
   it('enter the pre-closing trial balance of the exercise as the text describes', () => {
