@@ -24,7 +24,7 @@ export function WelcomeDialog({ sample, onSample, onClose }: Props) {
 
   return (
     <dialog ref={ref} className="welcome-dialog" aria-labelledby="welcome-title" onClose={onClose} {...backdrop}>
-      <h2 id="welcome-title">ponacct へようこそ！</h2>
+      <h2 id="welcome-title">カラフル簿記 ponacct へようこそ！</h2>
       <p className="welcome-lead">仕訳を入力すると、勘定科目の分類と増減がバッジの色と形で見える、複式簿記の学習アプリです。</p>
       <ul className="welcome-actions">
         <li>

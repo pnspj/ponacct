@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Guide } from './guide/Guide';
@@ -11,6 +11,9 @@ applyTheme(document.documentElement, buildTheme(prefs, resolveDark(prefs.brightn
 
 const isGuide = () => window.location.hash.startsWith('#guide');
 
+// The social card exists only on the dev server (scripts/brand-images.sh); the build drops it.
+const OgCard = import.meta.env.DEV ? lazy(() => import('./og/OgCard').then((m) => ({ default: m.OgCard }))) : null;
+
 /** The guide lives in the same app (so it shares the display settings) under #guide, opened in its own tab. */
 function Root() {
   const [guide, setGuide] = useState(isGuide);
@@ -19,6 +22,13 @@ function Root() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  if (OgCard && window.location.hash === '#og') {
+    return (
+      <Suspense>
+        <OgCard />
+      </Suspense>
+    );
+  }
   return guide ? <Guide /> : <App />;
 }
 

@@ -53,7 +53,13 @@ body {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.logo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: .02em; }
+.logo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 800; }
+/* Logo: the small Japanese name in the element colors over the outlined wordmark. */
+.logo-mark { display: flex; align-items: center; gap: 8px; }
+.logo-name { display: grid; gap: 2px; line-height: 1; }
+.logo-ja { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; white-space: nowrap; }
+.logo-word { display: block; height: 19px; width: auto; fill: var(--ink); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .header-actions { margin-left: auto; display: flex; gap: 6px; }
 /* What belongs to the current mode, grouped so the reach of the mode switch shows. */
@@ -536,6 +542,8 @@ a.icon-btn.primary { background: var(--ink); color: var(--on-ink); border-color:
 /* A thin header that stays on top while the page scrolls under it. */
 .guide-header { position: sticky; top: 0; z-index: 20; height: 48px; box-sizing: border-box; padding: 0 16px; gap: 10px; flex-wrap: nowrap; }
 .guide-logo { color: var(--ink); text-decoration: none; font-size: 17px; white-space: nowrap; }
+.guide-logo .logo-word { height: 17px; }
+.guide-logo .logo-ja { font-size: 10px; }
 @media (max-width: 440px) { .guide-logo .logo-sub { display: none; } }
 .guide-menu-btn { display: none; padding: 3px 10px; font-size: 16px; line-height: 1.4; }
 .guide-main a, .guide-landing a:not(.icon-btn) { color: var(--ink); }
@@ -698,3 +706,19 @@ main.guide-landing { max-width: 1040px; padding: 0 24px 40px; line-height: 1.8; 
 
 .mode-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 11px; color: var(--muted); vertical-align: 1px; }
 .mode-tag--closing { border-color: var(--ink); color: var(--ink); }
+
+/* ---------- Social card (#og, dev server only) ---------- */
+.og-card { width: 1200px; height: 630px; box-sizing: border-box; padding: 56px 60px; display: grid; grid-template-columns: 540px minmax(0, 1fr); gap: 44px; align-items: center; background: var(--bg); overflow: hidden; }
+.og-logo .logo-mark { gap: 14px; }
+.og-logo .logo-mark img { width: 56px; height: 56px; }
+.og-logo .logo-ja { font-size: 22px; }
+.og-logo .logo-name { gap: 5px; }
+.og-logo .logo-word { height: 42px; }
+.og-catch { margin: 36px 0 14px; font-size: 46px; font-weight: 800; line-height: 1.3; }
+.og-lead { margin: 0 0 28px; font-size: 18px; line-height: 1.6; color: var(--muted); }
+.og-entries { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.og-entries .guide-entries { margin: 0; }
+.og-entries .jgrid { --jcols: 1.6em 5.5em 6.5em 7.5em minmax(0, 1fr); }
+.og-figure .balance-check, .og-figure .balance-note { display: none; }
+.og-figure .balance-box { height: 380px; }
+.og-figure { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }

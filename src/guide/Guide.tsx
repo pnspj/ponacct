@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { saveWelcomed } from '../domain/storage';
 import { DisplayDialog } from '../ui/DisplayDialog';
+import { Logo } from '../ui/Logo';
 import { useThemePrefs } from '../ui/useThemePrefs';
 import { Landing } from './Landing';
 import { GROUPS, PAGES, pageHref, parseRoute, type GuidePage } from './pages';
 import { GuideFooter } from './parts';
 
-const BASE_TITLE = 'ponacct ガイド';
+const BASE_TITLE = 'カラフル簿記 ponacct ガイド';
 
 function useRoute() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -105,8 +106,8 @@ export function Guide() {
           </button>
         )}
         <a className="logo guide-logo" href="#guide">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
-          ponacct <span className="logo-sub">ガイド</span>
+          <Logo />
+          <span className="logo-sub">ガイド</span>
         </a>
         <div className="header-actions">
           <DisplayDialog prefs={prefs} dark={dark} onChange={setPrefs} />

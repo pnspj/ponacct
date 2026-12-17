@@ -23,6 +23,7 @@ import { ModeContext, replaceWarning } from './ui/mode';
 import { OpeningDialog } from './ui/OpeningDialog';
 import { TrialDialog } from './ui/TrialDialog';
 import { JournalPanel } from './ui/JournalPanel';
+import { Logo } from './ui/Logo';
 import { ResultView } from './ui/ResultView';
 import { useThemePrefs } from './ui/useThemePrefs';
 import { TitleInput } from './ui/TitleInput';
@@ -140,8 +141,7 @@ export function App() {
     <ModeContext.Provider value={mode}>
       <header className="app-header">
         <h1 className="logo">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={24} height={24} />
-          ponacct
+          <Logo />
         </h1>
         {/* Left: what belongs to the current mode. Right: what all modes share. */}
         <div className={`mode-group mode-group--${mode}`}>
