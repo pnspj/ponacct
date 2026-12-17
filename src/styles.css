@@ -408,6 +408,17 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 /* ---------- Data dialog ---------- */
 .data-dialog { width: min(640px, 94vw); max-height: 90vh; border: 2px solid var(--ink); border-radius: 10px; padding: 20px; }
 .data-dialog::backdrop { background: var(--backdrop); }
+.welcome-dialog { width: min(520px, 94vw); max-height: 90vh; border: 2px solid var(--ink); border-radius: 10px; padding: 24px; }
+.welcome-dialog::backdrop { background: var(--backdrop); }
+.welcome-dialog h2 { margin: 0 0 8px; }
+.welcome-lead { margin: 0 0 16px; line-height: 1.6; }
+.welcome-actions { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.welcome-actions li { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 12px; align-items: center; font-size: 13px; color: var(--muted); }
+.welcome-actions .icon-btn { justify-content: center; text-align: center; padding: 8px 12px; font-weight: 600; text-decoration: none; }
+.welcome-actions button.primary { border: 1px solid var(--ink); }
+.welcome-note { margin: 16px 0 0; font-size: 12px; color: var(--muted); }
+.welcome-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 480px) { .welcome-actions li { grid-template-columns: 1fr; gap: 4px; } }
 .data-dialog h2 { margin-top: 0; }
 .data-actions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 /* Each description starts right beside its own button; no shared column across rows. */

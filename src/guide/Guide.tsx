@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { saveWelcomed } from '../domain/storage';
 import { DisplayDialog } from '../ui/DisplayDialog';
 import { useThemePrefs } from '../ui/useThemePrefs';
 import { Landing } from './Landing';
@@ -68,6 +69,9 @@ export function Guide() {
   const { prefs, setPrefs, dark } = useThemePrefs();
   const { hash, page, heading } = useRoute();
   const [navOpen, setNavOpen] = useState(false);
+
+  // Whoever reached the guide needs no welcome pointing them here.
+  useEffect(() => saveWelcomed(localStorage), []);
 
   useEffect(() => {
     const previous = document.title;

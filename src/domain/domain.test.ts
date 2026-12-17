@@ -3,7 +3,7 @@ import { bookReducer, ENTRY_ERROR, OPENING_ERROR, parseDraft, parseOpening, pars
 import { accountsIn, balances, sideTotal, summarize } from './ledger';
 import { cashOverShortLeft, generalLedger, balanceSheet, incomeStatement, postTrial, preTrial, trialBalance, usedAccounts, worksheet } from './reports';
 import { SAMPLES } from './samples';
-import { DEFAULT_VIEW, defaultView, EMPTY_SLOTS, exportFile, importFile, loadMode, loadSaved, loadSlots, parseSaved, parseSlots, save, saveMode, saveSlots, serialize, SLOTS_KEY, STORAGE_KEYS } from './storage';
+import { DEFAULT_VIEW, defaultView, EMPTY_SLOTS, exportFile, importFile, loadMode, loadSaved, loadSlots, loadWelcomed, parseSaved, parseSlots, save, saveMode, saveSlots, saveWelcomed, serialize, SLOTS_KEY, STORAGE_KEYS, WELCOME_KEY } from './storage';
 import { CASH_OVER_SHORT_ID, RETAINED_EARNINGS_ID, type Account, type AccountId, type Book, type JournalEntry, type JournalId, type Mode } from './types';
 
 const idOf = (book: Book, name: string): AccountId => {
@@ -233,6 +233,18 @@ describe('opening balances', () => {
 });
 
 describe('storage', () => {
+  it('remembers the welcome once seen, and treats unreadable storage as seen', () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    expect(loadWelcomed(storage)).toBe(false);
+    saveWelcomed(storage);
+    expect(store.get(WELCOME_KEY)).toBe('1');
+    expect(loadWelcomed(storage)).toBe(true);
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+    expect(loadWelcomed(broken)).toBe(true);
+    expect(() => saveWelcomed(broken)).not.toThrow();
+  });
+
   // Exactly what v0.1 (vanilla JS) wrote to localStorage.
   const v01 = {
     accounts: [

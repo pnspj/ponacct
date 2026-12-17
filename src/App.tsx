@@ -5,9 +5,11 @@ import {
   loadMode,
   loadSaved,
   loadSlots,
+  loadWelcomed,
   save,
   saveMode,
   saveSlots,
+  saveWelcomed,
   type Saved,
   type Slots,
   type View,
@@ -24,6 +26,7 @@ import { JournalPanel } from './ui/JournalPanel';
 import { ResultView } from './ui/ResultView';
 import { useThemePrefs } from './ui/useThemePrefs';
 import { TitleInput } from './ui/TitleInput';
+import { WelcomeDialog } from './ui/WelcomeDialog';
 
 /** The page title from index.html, shown while the data has no name. */
 const BASE_TITLE = document.title;
@@ -86,6 +89,18 @@ function useSampleLink(saved: AppState['saved'], mode: Mode, dispatch: (action: 
   }, []);
 }
 
+/** The sample the welcome offers: the normal-mode one, for a first look at every report. */
+const WELCOME_SAMPLE = SAMPLES.find((s) => s.mode === 'normal')!;
+
+/**
+ * Whether to greet a first visitor: nothing entered in either mode, not seen before, and not arriving with a
+ * sample (which fills the book anyway). Read before useSampleLink takes `#sample=` off the URL.
+ */
+const shouldWelcome = (saved: AppState['saved']) =>
+  !loadWelcomed(localStorage) &&
+  !window.location.hash.startsWith('#sample=') &&
+  MODES.every((m) => isBlank(saved[m].book));
+
 const init = (): AppState => {
   const of = (mode: Mode): Saved => loadSaved(localStorage, mode) ?? { book: presetBook(mode), view: defaultView(mode) };
   return { mode: loadMode(localStorage), saved: { normal: of('normal'), closing: of('closing') }, generation: 0 };
@@ -101,6 +116,12 @@ export function App() {
   useEffect(() => saveMode(localStorage, mode), [mode]);
 
   useSampleLink(saved, mode, dispatch);
+
+  const [welcome, setWelcome] = useState(() => shouldWelcome(saved));
+  const closeWelcome = () => {
+    saveWelcomed(localStorage);
+    setWelcome(false);
+  };
 
   const [slots, setSlots] = useState<Slots>(() => loadSlots(localStorage));
   useEffect(() => saveSlots(localStorage, slots), [slots]);
@@ -160,6 +181,14 @@ export function App() {
           </div>
         </div>
       </main>
+
+      {welcome && (
+        <WelcomeDialog
+          sample={WELCOME_SAMPLE}
+          onSample={() => dispatch({ type: 'app/load', mode: WELCOME_SAMPLE.mode, book: WELCOME_SAMPLE.book() })}
+          onClose={closeWelcome}
+        />
+      )}
     </ModeContext.Provider>
   );
 }

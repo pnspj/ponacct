@@ -341,3 +341,23 @@ export function saveMode(storage: Pick<Storage, 'setItem'>, mode: Mode): void {
     // Storage unavailable: keep running in memory.
   }
 }
+
+/** Set once the first-visit welcome has been answered (or the guide opened), so it never shows again. */
+export const WELCOME_KEY = 'ponacct:welcomed';
+
+/** Whether the welcome was already seen. If storage cannot be read, say yes: it could never be remembered anyway. */
+export function loadWelcomed(storage: Pick<Storage, 'getItem'>): boolean {
+  try {
+    return storage.getItem(WELCOME_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
+export function saveWelcomed(storage: Pick<Storage, 'setItem'>): void {
+  try {
+    storage.setItem(WELCOME_KEY, '1');
+  } catch {
+    // Storage unavailable: keep running in memory.
+  }
+}
