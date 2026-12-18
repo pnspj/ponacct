@@ -1,12 +1,15 @@
 import type { CategoryKey } from '../domain/categories';
 
-/** The Japanese name, one element color per character (簿記 shares the last), so it follows the reader's palette. */
+/**
+ * The Japanese name, one element color per character, so it follows the reader's palette. The order holds in any
+ * palette: the B/S pair (負債・資産), the P/L pair (費用・収益), then 簿記 as 純資産, calm in meaning and color.
+ */
 const JA: readonly (readonly [string, CategoryKey])[] = [
-  ['カ', 'asset'],
-  ['ラ', 'liability'],
-  ['フ', 'equity'],
+  ['カ', 'liability'],
+  ['ラ', 'asset'],
+  ['フ', 'expense'],
   ['ル', 'revenue'],
-  ['簿記', 'expense'],
+  ['簿記', 'equity'],
 ];
 
 /**
