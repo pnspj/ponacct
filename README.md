@@ -28,6 +28,10 @@ npm run build    # 型チェックとビルド（dist/）
 - 設計は [docs/design.md](docs/design.md) にまとめています。
 - OGP 画像（`public/og.png`）と `apple-touch-icon.png` は、開発サーバーを起動したうえで `scripts/brand-images.sh` を実行すると作り直せます（Google Chrome を使います）。
 
+## ライセンス
+
+[MIT License](LICENSE) です。脆弱性を見つけたときは、公開の Issue ではなく [SECURITY.md](SECURITY.md) の手順で非公開に報告してください。
+
 ## クレジット
 
 ロゴの「ponacct」は [Nunito](https://github.com/googlefonts/nunito)（SIL Open Font License 1.1）の字形をアウトラインにしたものです。
