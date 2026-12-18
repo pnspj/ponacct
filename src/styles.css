@@ -619,7 +619,7 @@ main.guide-main { max-width: 820px; margin: 0; padding: 28px 40px 40px; line-hei
 .guide-picking-list .guide-picker { box-shadow: 0 12px 32px var(--shadow); }
 .guide-picking .picker-trigger[aria-label="借方科目"] { outline: 2px solid var(--ink); outline-offset: 1px; }
 .guide-note { font-size: 13px; color: var(--muted); }
-.guide-figure-gap { height: 14px; }
+.guide-figure-stack { display: grid; gap: 14px; min-width: 0; }
 /* Palette gallery: each card carries its own palette's variables. */
 .guide-palettes { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 .guide-palette { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface); line-height: 1.5; }

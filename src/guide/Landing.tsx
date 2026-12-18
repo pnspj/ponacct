@@ -63,11 +63,14 @@ export function Landing() {
               <p>どの帳票も仕訳と並べて表示できるので、仕訳との関係がひと目でわかります。</p>
               <a href={pageHref('reports')}>帳票への反映 →</a>
             </div>
-            <Figure caption="3件の仕訳と、その合計残高試算表">
-              <Entries spec={FIRST_STEPS} />
-              <div className="guide-figure-gap" />
-              <TrialBalancePage book={firstSteps} onAccount={noop} />
-            </Figure>
+            <div className="guide-figure-stack">
+              <Figure caption="仕訳3件">
+                <Entries spec={FIRST_STEPS} />
+              </Figure>
+              <Figure caption="上の仕訳から作られた合計残高試算表">
+                <TrialBalancePage book={firstSteps} onAccount={noop} />
+              </Figure>
+            </div>
           </article>
           <article>
             <div className="guide-feature-text">
@@ -91,7 +94,7 @@ export function Landing() {
           紙のノートと違うのは、書いた仕訳がすぐに5要素バランスや帳票にまとまること、科目の分類と増減が色と形で見えること、そして借方と貸方が合わない仕訳は書けないことです。答えが正しいかどうかは判定しませんが、「この取引で何が動いたか」をその場で確かめられます。
         </p>
         <p>
-          試験では計算の正しさも求められますが、簿記の学習で本質的に重要なのは、<strong>勘定科目の役割と帳票との関連</strong>を理解することです。ponacct は集計や計算を引き受け、勘定科目を選んで仕訳を入力すると帳票が動く、という体験を通して、簿記のエッセンスを身につけられるよう工夫しています。
+          試験では計算の正しさも求められますが、簿記の学習で本質的に重要なのは、<strong>勘定科目の役割と帳票との関連</strong>を理解することです。集計や計算は ponacct が引き受けます。「勘定科目を選んで仕訳を入力すると帳票が動く」という体験を通して、簿記のエッセンスを身につけられるよう工夫しています。
         </p>
         <p>
           「ノートとして使う」では、例題を書き写して帳票で確かめる、問題集の答え合わせに使う、間違えた問題に名前を付けて取っておく、といった使い方を紹介しています。
