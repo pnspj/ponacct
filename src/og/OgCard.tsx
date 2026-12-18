@@ -1,18 +1,23 @@
 import { useMemo } from 'react';
 import { buildBook, type BookSpec } from '../domain/samples';
 import { Entries } from '../guide/parts';
-import { HERO } from '../guide/examples';
 import { BalancePage } from '../ui/reports/BalancePage';
 import { Logo } from '../ui/Logo';
 import { ModeContext } from '../ui/mode';
 
-/** Every element, each block tall enough for its badges at card size. */
+/**
+ * The two entries the card shows, and the balance they make with the capital as the opening balance (so the
+ * entries are numbered 1 and 2). Revenue above expense, as a business should be, and every block tall enough
+ * for its badges at card size.
+ */
 const CARD: BookSpec = {
+  opening: {
+    debits: [['普通預金', 500_000]],
+    credits: [['資本金', 500_000]],
+  },
   lines: [
-    ['普通預金', '資本金', 500_000, '開業資金を元入れ'],
-    ['現金', '売上', 400_000, '商品を現金で販売'],
-    ['仕入', '買掛金', 300_000, '商品を掛けで仕入れ'],
-    ['仕入', '現金', 100_000, '商品を現金で仕入れ'],
+    ['現金', '売上', 450_000, '商品を現金で販売'],
+    ['仕入', '買掛金', 350_000, '商品を掛けで仕入れ'],
   ],
 };
 
@@ -32,7 +37,7 @@ export function OgCard() {
           <p className="og-catch">色と形で<br />仕訳がわかる</p>
           <p className="og-lead">勘定科目の分類と増減をバッジで見分ける、簿記の学習アプリ</p>
           <div className="og-entries">
-            <Entries spec={HERO} />
+            <Entries spec={CARD} />
           </div>
         </div>
         <div className="og-figure">
