@@ -174,6 +174,42 @@ export const CORRECTION: BookSpec = {
 };
 
 /** Selling a used fixed asset below its book value. */
+/** 第1問: a sale with consumption tax, booked net of tax. */
+export const SALES_TAX: BookSpec = {
+  accounts: [['liability', '仮受消費税']],
+  lines: [
+    {
+      debits: [['売掛金', 110_000]],
+      credits: [['売上', 100_000], ['仮受消費税', 10_000]],
+      description: '商品100,000（税抜）を掛けで販売。消費税は10%',
+    },
+  ],
+};
+
+/** 第1問: a bad debt larger than the allowance; the shortfall is 貸倒損失. */
+export const BAD_DEBT: BookSpec = {
+  accounts: [
+    ['asset', '貸倒引当金'],
+    ['expense', '貸倒損失'],
+  ],
+  lines: [
+    {
+      debits: [['貸倒引当金', 30_000], ['貸倒損失', 20_000]],
+      credits: [['売掛金', 50_000]],
+      description: '前期に発生した売掛金50,000が貸倒れ。貸倒引当金の残高は30,000',
+    },
+  ],
+};
+
+/** 第1問: a loan against a promissory note, then its interest. */
+export const NOTE_LOAN: BookSpec = {
+  accounts: [['asset', '手形貸付金']],
+  lines: [
+    ['手形貸付金', '普通預金', 700_000, '取引先に700,000を貸し付け、約束手形を受け取り。普通預金から振り込み'],
+    ['現金', '受取利息', 42_000, '貸付金の利息42,000を現金で受け取り'],
+  ],
+};
+
 export const DISPOSAL: BookSpec = {
   accounts: [
     ['asset', '減価償却累計額'],

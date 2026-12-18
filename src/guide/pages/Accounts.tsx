@@ -1,15 +1,15 @@
 import { Badge } from '../../ui/Badge';
 import { NEW_ACCOUNTS } from '../examples';
-import { PickerFigure, Tip } from '../parts';
+import { PickingFigure, Tip } from '../parts';
 
 /** The account picker and adding an account on the spot. */
 export function Accounts() {
   return (
     <>
       <p>
-        勘定科目の選択リストは、資産・負債・純資産・収益・費用の5要素ごとに分かれて並んでいます。どの科目もバッジで表示されるので、区分を色で見分けながら選べます。
+        勘定科目の選択リストは、資産・負債・純資産・収益・費用の5要素ごとに分かれて並んでいます。どの科目も、いま選んでいる側（借方・貸方）に置いたときの見え方のバッジで表示されるので、区分と増減を見分けながら選べます。
       </p>
-      <PickerFigure spec={NEW_ACCOUNTS} categories={['asset', 'liability']} caption="科目の選択リスト（資産・負債の部分）。各区分の末尾に点線の「＋」があります" />
+      <PickingFigure spec={NEW_ACCOUNTS} pick={1} categories={['asset', 'liability']} caption="借方科目の選択リスト（資産・負債の部分）。借方に置いたときの見え方（資産は増加、負債は減少）で並び、各区分の末尾に点線の「＋」があります" />
 
       <h2 id="add">その場で科目を追加する</h2>
       <p>

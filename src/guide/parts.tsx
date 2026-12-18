@@ -121,16 +121,6 @@ function PickerList({ book, categories, side, selected, style }: PickerListProps
   );
 }
 
-/** Part of the account picker's open list on its own (the accounts page). */
-export function PickerFigure({ spec, categories, caption }: { spec: BookSpec; categories: readonly CategoryKey[]; caption?: string }) {
-  const book = useMemo(() => buildBook(spec), [spec]);
-  return (
-    <Figure caption={caption}>
-      <PickerList book={book} categories={categories} />
-    </Figure>
-  );
-}
-
 /**
  * The single-entry form filled in with entry `pick` of `spec`, its debit picker open over the preview line as in
  * the app: the list draws each account as it would land on the debit side, the chosen one marked. The list sits

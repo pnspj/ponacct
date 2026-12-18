@@ -3,14 +3,14 @@ import { balanceSheet, cashOverShortLeft, generalLedger, incomeStatement, postTr
 import { buildBook } from '../domain/samples';
 import { DEFAULT_VIEW, parseSaved, serialize } from '../domain/storage';
 import type { Book } from '../domain/types';
-import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, COLORFUL_CLOSING, CORRECTION, DISPOSAL, FIRST_STEPS, HERO, NEW_ACCOUNTS, PICKING, PREPAID_RENT } from './examples';
+import { AFTER_CLOSING, BAD_DEBT, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, COLORFUL_CLOSING, CORRECTION, DISPOSAL, FIRST_STEPS, HERO, NEW_ACCOUNTS, NOTE_LOAN, PICKING, PREPAID_RENT, SALES_TAX } from './examples';
 
 const byName = (b: Book, name: string) => b.accounts.find((a) => a.name === name)!.id;
 const balanceOf = (b: Book, name: string) => generalLedger(b, byName(b, name))!.balance;
 
 describe('guide examples', () => {
   it('build, survive validation and balance', () => {
-    for (const spec of [HERO, PICKING, COLORFUL_CLOSING, FIRST_STEPS, NEW_ACCOUNTS, PREPAID_RENT, BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL]) {
+    for (const spec of [HERO, PICKING, COLORFUL_CLOSING, FIRST_STEPS, NEW_ACCOUNTS, PREPAID_RENT, BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL, SALES_TAX, BAD_DEBT, NOTE_LOAN]) {
       const b = buildBook(spec);
       const mode = spec.mode ?? 'normal';
       expect(parseSaved(JSON.parse(serialize({ book: b, view: DEFAULT_VIEW })), mode)?.book).toEqual(b);
