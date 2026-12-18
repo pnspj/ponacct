@@ -54,23 +54,25 @@ const NO_TRIAL = <p className="empty">前T/Bがまだありません。ヘッダ
 /** 借方 | 勘定科目 | 貸方, the layout exam answer sheets use. */
 function PairTable({ children, total }: { children: ReactNode; total: AmountPair }) {
   return (
-    <table className="report-table pair-table">
-      <thead>
-        <tr>
-          <th className="num">借方</th>
-          <th className="center">勘定科目</th>
-          <th className="num">貸方</th>
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-      <tfoot>
-        <tr>
-          <td className="num">{yen(total.debit)}</td>
-          <td className="center">合計</td>
-          <td className="num">{yen(total.credit)}</td>
-        </tr>
-      </tfoot>
-    </table>
+    <div className="report-scroll">
+      <table className="report-table pair-table">
+        <thead>
+          <tr>
+            <th className="num">借方</th>
+            <th className="center">勘定科目</th>
+            <th className="num">貸方</th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+        <tfoot>
+          <tr>
+            <td className="num">{yen(total.debit)}</td>
+            <td className="center">合計</td>
+            <td className="num">{yen(total.credit)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
@@ -230,7 +232,7 @@ export function WorksheetPage({ book, onAccount }: Props) {
       <div className="ws-tools">
         <button type="button" className="icon-btn" onClick={() => dialogRef.current?.showModal()}>拡大</button>
       </div>
-      <div className="ws-scroll">
+      <div className="report-scroll">
         <WorksheetTable ws={ws} onAccount={onAccount} />
       </div>
       <p className={`balance-check ${ok ? 'ok' : 'ng'}`}>{ok ? '✓ どの欄も借方合計 ＝ 貸方合計' : '✗ 貸借不一致の欄があります'}</p>
@@ -240,7 +242,7 @@ export function WorksheetPage({ book, onAccount }: Props) {
       <dialog ref={dialogRef} className="ws-dialog" {...backdrop}>
         <button type="button" className="icon-btn dialog-close" aria-label="閉じる" onClick={() => dialogRef.current?.close()}>×</button>
         <h2>精算表</h2>
-        <div className="ws-scroll">
+        <div className="report-scroll">
           <WorksheetTable ws={ws} />
         </div>
       </dialog>

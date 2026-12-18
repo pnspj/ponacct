@@ -25,7 +25,9 @@ export function JournalEntryRow({ entry: j, number, accounts, ops }: Props) {
   if (isCompound(j)) {
     // Debit and credit lines side by side, the whole entry edited and deleted as one.
     const rows = Array.from({ length: Math.max(j.debits.length, j.credits.length) }, (_, i) => i);
-    const amount = (line: JournalLine | undefined) => <div className="num-cell">{line && yen(line.amount)}</div>;
+    const amount = (side: Side, line: JournalLine | undefined) => (
+      <div className={`num-cell is-${side}`}>{line && yen(line.amount)}</div>
+    );
     return (
       <li className="journal-row jgrid is-compound">
         <div className="jno">{number}</div>
@@ -33,10 +35,10 @@ export function JournalEntryRow({ entry: j, number, accounts, ops }: Props) {
           <div className="compound-lines">
             {rows.map((i) => (
               <Fragment key={i}>
-                <div>{badge('debit', j.debits[i])}</div>
-                {amount(j.debits[i])}
-                <div className="compound-credit">{badge('credit', j.credits[i])}</div>
-                {amount(j.credits[i])}
+                <div className="is-debit">{badge('debit', j.debits[i])}</div>
+                {amount('debit', j.debits[i])}
+                <div className="compound-credit is-credit">{badge('credit', j.credits[i])}</div>
+                {amount('credit', j.credits[i])}
               </Fragment>
             ))}
           </div>

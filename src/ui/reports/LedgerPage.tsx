@@ -96,41 +96,43 @@ export function LedgerPage({ book, accountId, onAccount, style, onStyle }: Props
       ) : style === 'standard' ? (
         <StandardTable rows={rows} debitTotal={ledger.debitTotal} creditTotal={ledger.creditTotal} counterCell={counterCell} />
       ) : (
-        <table className="report-table ledger-table">
-          <thead>
-            <tr>
-              <th className="no">No.</th>
-              <th>相手科目</th>
-              <th>摘要</th>
-              <th className="num">借方</th>
-              <th className="num">貸方</th>
-              <th className="dir">借/貸</th>
-              <th className="num">残高</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={`${r.journalId}-${r.side}`}>
-                <td className="no">{r.no}</td>
-                <td>{counterCell(r)}</td>
-                <td className="desc" title={r.description}>{r.description}</td>
-                <td className="num">{r.side === 'debit' ? yen(r.amount) : ''}</td>
-                <td className="num">{r.side === 'credit' ? yen(r.amount) : ''}</td>
-                <td className="dir">{balanceSideLabel(r.balance)}</td>
-                <td className="num">{yen(Math.abs(r.balance))}</td>
+        <div className="report-scroll">
+          <table className="report-table ledger-table">
+            <thead>
+              <tr>
+                <th className="no">No.</th>
+                <th>相手科目</th>
+                <th>摘要</th>
+                <th className="num">借方</th>
+                <th className="num">貸方</th>
+                <th className="dir">借/貸</th>
+                <th className="num">残高</th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={3}>合計</td>
-              <td className="num">{yen(ledger.debitTotal)}</td>
-              <td className="num">{yen(ledger.creditTotal)}</td>
-              <td className="dir">{balanceSideLabel(ledger.balance)}</td>
-              <td className="num">{yen(Math.abs(ledger.balance))}</td>
-            </tr>
-          </tfoot>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.journalId}-${r.side}`}>
+                  <td className="no">{r.no}</td>
+                  <td>{counterCell(r)}</td>
+                  <td className="desc" title={r.description}>{r.description}</td>
+                  <td className="num">{r.side === 'debit' ? yen(r.amount) : ''}</td>
+                  <td className="num">{r.side === 'credit' ? yen(r.amount) : ''}</td>
+                  <td className="dir">{balanceSideLabel(r.balance)}</td>
+                  <td className="num">{yen(Math.abs(r.balance))}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3}>合計</td>
+                <td className="num">{yen(ledger.debitTotal)}</td>
+                <td className="num">{yen(ledger.creditTotal)}</td>
+                <td className="dir">{balanceSideLabel(ledger.balance)}</td>
+                <td className="num">{yen(Math.abs(ledger.balance))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       )}
       <p className="report-note">
         No. は仕訳履歴の番号です。相手科目は仕訳の反対側の科目で、クリックするとその科目の元帳に移ります。反対側に科目が複数あるときは「諸口」と表示します。{start.note}
