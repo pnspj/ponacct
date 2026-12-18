@@ -15,6 +15,40 @@ export const HERO: BookSpec = {
   ],
 };
 
+/** The landing page's picker: an advance received earlier, applied to a sale (the debit is a liability decreasing). */
+export const PICKING: BookSpec = {
+  lines: [['前受金', '売上', 30_000, '前受金を充当して商品を引き渡し']],
+};
+
+/**
+ * Two year-end adjustments of many colors for the landing page: 現金過不足 (a credit balance, partly explained) and
+ * 法人税等 after the interim payment. 雑益 is not in the closing preset, so it is added here.
+ */
+export const COLORFUL_CLOSING: BookSpec = {
+  mode: 'closing',
+  accounts: [['revenue', '雑益']],
+  opening: {
+    trial: [
+      ['debit', '現金', 100_000],
+      ['debit', '仮払法人税等', 50_000],
+      ['credit', '現金過不足', 5_000],
+      ['credit', '資本金', 145_000],
+    ],
+  },
+  lines: [
+    {
+      debits: [['現金過不足', 5_000]],
+      credits: [['受取手数料', 3_000], ['雑益', 2_000]],
+      description: '現金過不足のうち 3,000 は受取手数料の記入漏れ、残りは原因不明',
+    },
+    {
+      debits: [['法人税等', 120_000]],
+      credits: [['仮払法人税等', 50_000], ['未払法人税等', 70_000]],
+      description: '法人税等を計上し、中間納付分を差し引く',
+    },
+  ],
+};
+
 /** The first three entries of a new business, as the entry page walks through them. */
 export const FIRST_STEPS: BookSpec = {
   lines: [

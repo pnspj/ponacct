@@ -3,14 +3,14 @@ import { balanceSheet, cashOverShortLeft, generalLedger, incomeStatement, postTr
 import { buildBook } from '../domain/samples';
 import { DEFAULT_VIEW, parseSaved, serialize } from '../domain/storage';
 import type { Book } from '../domain/types';
-import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL, FIRST_STEPS, HERO, NEW_ACCOUNTS, PREPAID_RENT } from './examples';
+import { AFTER_CLOSING, BASIC, BEFORE_CLOSING, CASH_OVER_SHORT, COLORFUL_CLOSING, CORRECTION, DISPOSAL, FIRST_STEPS, HERO, NEW_ACCOUNTS, PICKING, PREPAID_RENT } from './examples';
 
 const byName = (b: Book, name: string) => b.accounts.find((a) => a.name === name)!.id;
 const balanceOf = (b: Book, name: string) => generalLedger(b, byName(b, name))!.balance;
 
 describe('guide examples', () => {
   it('build, survive validation and balance', () => {
-    for (const spec of [HERO, FIRST_STEPS, NEW_ACCOUNTS, PREPAID_RENT, BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL]) {
+    for (const spec of [HERO, PICKING, COLORFUL_CLOSING, FIRST_STEPS, NEW_ACCOUNTS, PREPAID_RENT, BASIC, BEFORE_CLOSING, AFTER_CLOSING, CASH_OVER_SHORT, CORRECTION, DISPOSAL]) {
       const b = buildBook(spec);
       const mode = spec.mode ?? 'normal';
       expect(parseSaved(JSON.parse(serialize({ book: b, view: DEFAULT_VIEW })), mode)?.book).toEqual(b);
@@ -29,6 +29,13 @@ describe('guide examples', () => {
     const b = buildBook(PREPAID_RENT);
     expect(balanceOf(b, '受取家賃')).toBe(-120_000); // debit-positive: a credit balance
     expect(balanceOf(b, '前受家賃')).toBe(-40_000);
+  });
+
+  it('clear the cash difference and leave the unpaid tax on the landing page', () => {
+    const b = buildBook(COLORFUL_CLOSING);
+    expect(balanceOf(b, '現金過不足')).toBe(0);
+    expect(balanceOf(b, '未払法人税等')).toBe(-70_000);
+    expect(balanceOf(b, '仮払法人税等')).toBe(0);
   });
 
   it('enter the pre-closing trial balance of the exercise as the text describes', () => {

@@ -1,9 +1,9 @@
-import { useMemo, type ReactNode, type SyntheticEvent } from 'react';
-import { CATEGORIES, STATEMENT_LABEL, type CategoryKey } from '../domain/categories';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
+import { CATEGORIES, STATEMENT_LABEL, type CategoryKey, type Side } from '../domain/categories';
 import { accountMap, accountsIn } from '../domain/ledger';
 import { journalNumbers } from '../domain/reports';
 import { buildBook, SAMPLES, type BookSpec } from '../domain/samples';
-import { MODE_LABEL, type AccountId, type Mode } from '../domain/types';
+import { MODE_LABEL, type AccountId, type Book, type Mode } from '../domain/types';
 import { Badge } from '../ui/Badge';
 import { JournalForm } from '../ui/JournalForm';
 import { JournalEntryRow } from '../ui/JournalEntryRow';
@@ -77,38 +77,102 @@ export function FormFigure({ spec, pick, compound, caption }: { spec: BookSpec; 
   );
 }
 
+interface PickerListProps {
+  book: Book;
+  categories: readonly CategoryKey[];
+  /** Draw every account as it would land on this side, as the open picker of that side does. */
+  side?: Side | undefined;
+  /** The account shown as chosen. */
+  selected?: AccountId | undefined;
+  style?: CSSProperties | undefined;
+}
+
 /**
  * Some groups of the account picker's open list, with each group's ＋. Drawn with the picker's own classes
  * rather than an open AccountPicker, which would take the focus and close on the first click elsewhere.
  */
+function PickerList({ book, categories, side, selected, style }: PickerListProps) {
+  return (
+    <div className="picker-pop guide-picker" style={style}>
+      {CATEGORIES.filter((c) => categories.includes(c.key)).map((c) => {
+        const rows = accountsIn(book.accounts, c.key);
+        const shape = c.statement.toLowerCase();
+        return (
+          <div key={c.key} className={`picker-group cat-${c.key}`}>
+            <div className="picker-group-head">
+              <span className="picker-toggle">
+                <span className="picker-chevron" aria-hidden>▾</span>
+                {`${c.label}（${STATEMENT_LABEL[c.statement]}）`}
+                <small>{rows.length}</small>
+              </span>
+            </div>
+            <div className="picker-options">
+              {rows.map((a) => (
+                <div key={a.id} className={`picker-option is-${shape}${a.id === selected ? ' is-selected' : ''}`}>
+                  <Badge name={a.name} category={a.category} id={a.id} {...(side ? { side } : {})} />
+                </div>
+              ))}
+              <div className={`picker-add is-${shape}`} aria-label={`${c.label}の科目を追加`}>＋</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Part of the account picker's open list on its own (the accounts page). */
 export function PickerFigure({ spec, categories, caption }: { spec: BookSpec; categories: readonly CategoryKey[]; caption?: string }) {
   const book = useMemo(() => buildBook(spec), [spec]);
   return (
     <Figure caption={caption}>
-      <div className="picker-pop guide-picker">
-        {CATEGORIES.filter((c) => categories.includes(c.key)).map((c) => {
-          const rows = accountsIn(book.accounts, c.key);
-          const shape = c.statement.toLowerCase();
-          return (
-            <div key={c.key} className={`picker-group cat-${c.key}`}>
-              <div className="picker-group-head">
-                <span className="picker-toggle">
-                  <span className="picker-chevron" aria-hidden>▾</span>
-                  {`${c.label}（${STATEMENT_LABEL[c.statement]}）`}
-                  <small>{rows.length}</small>
-                </span>
-              </div>
-              <div className="picker-options">
-                {rows.map((a) => (
-                  <div key={a.id} className={`picker-option is-${shape}`}>
-                    <Badge name={a.name} category={a.category} id={a.id} />
-                  </div>
-                ))}
-                <div className={`picker-add is-${shape}`} aria-label={`${c.label}の科目を追加`}>＋</div>
-              </div>
-            </div>
-          );
-        })}
+      <PickerList book={book} categories={categories} />
+    </Figure>
+  );
+}
+
+/**
+ * The single-entry form filled in with entry `pick` of `spec`, its debit picker open over the preview line as in
+ * the app: the list draws each account as it would land on the debit side, the chosen one marked. The list sits
+ * where the app's popup would, just under the form, so its place is measured once the form is laid out.
+ */
+export function PickingFigure({ spec, pick, categories, caption }: { spec: BookSpec; pick: number; categories: readonly CategoryKey[]; caption?: string }) {
+  const book = useMemo(() => buildBook(spec), [spec]);
+  const entry = book.journals[pick - 1]!;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    const form = host?.querySelector('form');
+    const list = listRef.current;
+    if (!host || !form || !list) return;
+    const measure = () => {
+      const top = form.offsetTop + form.offsetHeight + 6;
+      setPlace({ top, height: top + list.offsetHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <Figure caption={caption}>
+      <div ref={hostRef} className="guide-form guide-picking" style={place ? { minHeight: place.height } : undefined}>
+        <JournalForm
+          book={book}
+          initial={entry}
+          number={pick}
+          compound={false}
+          heading={<span className="guide-form-heading">仕訳入力</span>}
+          onSubmit={noop}
+          onAddAccount={noAccount}
+        />
+        <div ref={listRef} className="guide-picking-list" style={place ? { top: place.top } : undefined}>
+          <PickerList book={book} categories={categories} side="debit" selected={entry.debits[0]!.accountId} />
+        </div>
       </div>
     </Figure>
   );
