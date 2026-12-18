@@ -7,11 +7,11 @@ import type { Book } from '../domain/types';
 /** Nothing but the preset accounts: for typing the first entries yourself. */
 export const emptyBook = (): Book => presetBook();
 
-/** The landing page's first picture: one sale, one purchase. */
+/** The landing page's first picture: a purchase, then a sale, in the order a business makes them. */
 export const HERO: BookSpec = {
   lines: [
-    ['現金', '売上', 50_000, '商品を現金で販売'],
     ['仕入', '買掛金', 30_000, '商品を掛けで仕入れ'],
+    ['現金', '売上', 50_000, '商品を現金で販売'],
   ],
 };
 
