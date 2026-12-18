@@ -58,7 +58,8 @@ body {
 .logo-mark { display: flex; align-items: center; gap: 8px; }
 .logo-name { display: grid; gap: 2px; line-height: 1; }
 .logo-ja { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; white-space: nowrap; }
-.logo-word { display: block; height: 19px; width: auto; fill: var(--ink); }
+/* The wordmark: a soft ink (75% toward the surface) tinted 40% with the equity color, tying it to 簿記 above. */
+.logo-word { display: block; height: 19px; width: auto; fill: color-mix(in oklab, var(--c-equity-ink) 40%, color-mix(in srgb, var(--ink) 75%, var(--surface))); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .header-actions { margin-left: auto; display: flex; gap: 6px; }
