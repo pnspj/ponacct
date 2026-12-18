@@ -15,7 +15,9 @@ export function Landing() {
       <section className="guide-hero">
         <h1>色と形で仕訳がわかる</h1>
         <p className="guide-hero-lead">
-          カラフル簿記 ponacct は、勘定科目の分類と増減をバッジで見分ける、簿記の学習アプリです。
+          カラフル簿記 ponacct は、勘定科目の分類と増減をバッジで見分ける
+          <br className="guide-hero-break" />
+          簿記の学習アプリです。
         </p>
         <Figure>
           <Entries spec={HERO} />
