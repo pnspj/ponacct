@@ -698,6 +698,10 @@ main.guide-landing { max-width: 1040px; padding: 0 24px 40px; line-height: 1.8; 
   .guide-features .guide-entries .jgrid { --jcols: 1.6em minmax(0, 1fr) minmax(0, 1fr) 6.2em; }
   .guide-features .guide-entries .jgrid > :nth-child(5) { grid-column: 2 / -1; }
 }
+/* The picking figure's form on a phone: a narrower number and amount give the account fields room for a whole badge. */
+@container (max-width: 440px) {
+  .guide-features .guide-form .jgrid { --jcols: 1.6em minmax(0, 1fr) minmax(0, 1fr) 5.5em; }
+}
 .guide-features .report-note { display: none; }
 @media (max-width: 760px) { .guide-features article { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; } }
 @media (max-width: 600px) {
