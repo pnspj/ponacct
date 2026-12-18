@@ -13,9 +13,9 @@ export function Landing() {
   return (
     <main className="guide-landing">
       <section className="guide-hero">
-        <h1>勘定科目が、色と形で見える。</h1>
+        <h1>色と形で仕訳がわかる</h1>
         <p className="guide-hero-lead">
-          ponacct は、仕訳を入力すると、勘定科目の分類と増減がバッジの色と形でわかり、5要素のバランスと帳票にすぐ反映される、複式簿記の学習アプリです。
+          カラフル簿記 ponacct は、勘定科目の分類と増減をバッジで見分ける、簿記の学習アプリです。
         </p>
         <Figure>
           <Entries spec={HERO} />

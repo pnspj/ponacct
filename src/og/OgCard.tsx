@@ -29,8 +29,8 @@ export function OgCard() {
           <div className="og-logo">
             <Logo />
           </div>
-          <p className="og-catch">勘定科目が、<br />色と形で見える。</p>
-          <p className="og-lead">仕訳を入力すると、分類と増減がバッジでわかり、5要素のバランスと帳票にすぐ反映される簿記の学習アプリ</p>
+          <p className="og-catch">色と形で<br />仕訳がわかる</p>
+          <p className="og-lead">勘定科目の分類と増減をバッジで見分ける、簿記の学習アプリ</p>
           <div className="og-entries">
             <Entries spec={HERO} />
           </div>
