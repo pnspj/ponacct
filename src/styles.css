@@ -572,6 +572,12 @@ a.icon-btn.primary { background: var(--ink); color: var(--on-ink); border-color:
 .guide-logo .logo-ja { font-size: 10px; }
 @media (max-width: 440px) { .guide-logo .logo-sub { display: none; } }
 .guide-menu-btn { display: none; padding: 3px 10px; font-size: 16px; line-height: 1.4; }
+/* The smallest phones: the menu button, the logo and both actions only fit side by side when packed tighter. */
+@media (max-width: 359px) {
+  .guide-header { padding: 0 10px; gap: 8px; }
+  .guide-header .header-actions { gap: 4px; }
+  .guide-header .header-btn, .guide-header .guide-menu-btn { padding-inline: 6px; }
+}
 .guide-main a, .guide-landing a:not(.icon-btn) { color: var(--ink); }
 
 /* Pages: a sidebar that scrolls on its own beside the page. */
