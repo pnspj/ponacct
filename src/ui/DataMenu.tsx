@@ -108,7 +108,7 @@ export function DataMenu({ mode, books, onLoad, onTitle, onImport, slots, onSlot
         <p className="data-note">現在のデータ ＝ 現在のモード（{MODE_LABEL[mode]}）で画面に出ている勘定科目・仕訳・{START_LABEL[mode]}</p>
 
         <h3 className="data-heading">セーブデータ</h3>
-        <p className="data-note">現在のデータをこのブラウザの中に5つまで保存できます。</p>
+        <p className="data-note">現在のデータをこのブラウザーの中に5つまで保存できます。</p>
         <SaveSlots mode={mode} book={books[mode]} slots={slots} onSlots={onSlots} onLoad={onLoad} onTitle={onTitle} onMessage={say('slots')} />
         {messageFor('slots')}
 

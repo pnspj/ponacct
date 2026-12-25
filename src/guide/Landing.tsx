@@ -30,7 +30,7 @@ export function Landing() {
             サンプルで試す ↓
           </a>
         </div>
-        <p className="guide-hero-note">登録・インストール不要。データはこのブラウザの中だけに保存されます。</p>
+        <p className="guide-hero-note">登録・インストール不要。データはこのブラウザーの中だけに保存されます。</p>
       </section>
 
       <section className="guide-band">
